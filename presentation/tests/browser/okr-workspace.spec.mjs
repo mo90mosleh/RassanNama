@@ -18,28 +18,32 @@ async function loginAdmin(page){
  await expect(page.getByRole('button',{name:'مدیریت دوره‌ها',exact:true})).toBeVisible();
 }
 
-test('OKR appears as one shared navigation entry with three workspace tabs',async({page})=>{
+test('OKR appears as one shared navigation entry with a manager-only follow-up tab',async({page})=>{
  await backend(page);await page.goto('./#/okr');
  await expect(page.getByRole('heading',{name:'OKR',exact:true})).toBeVisible();
  await expect(page.getByRole('navigation',{name:'منوی اصلی'}).getByRole('link',{name:'مدیریت OKR'})).toHaveCount(1);
  const tabs=page.getByRole('navigation',{name:'بخش‌های مدیریت OKR'});
- await expect(tabs.getByRole('button')).toHaveCount(3);
+ await expect(tabs.getByRole('button')).toHaveCount(2);
  await expect(page.locator('.okr-demo-banner')).toHaveCount(0);
  await expect(page.locator('.breadcrumb')).toHaveCount(0);
- await expect(page.getByText('هدفی برای نمایش وجود ندارد.')).toBeVisible();
+ await expect(page.getByText('محور استراتژیکی تعریف نشده است.')).toBeVisible();
  await tabs.getByRole('button',{name:'اهداف و نتایج کلیدی'}).click();
  await expect(page.getByRole('button',{name:'جدولی'})).toBeVisible();
+ await expect(tabs.getByRole('button',{name:'پایش و عملکرد'})).toHaveCount(0);
+ await loginAdmin(page);
+ await expect(tabs.getByRole('button')).toHaveCount(3);
  await tabs.getByRole('button',{name:'پایش و عملکرد'}).click();
- await expect(page.getByRole('heading',{name:'تحقق اهداف به تفکیک دپارتمان'})).toBeVisible();
+ await expect(page.getByRole('columnheader',{name:'آخرین به‌روزرسانی'})).toBeVisible();
 });
 test('interactive OKR check-in updates current KR value in local demo workspace',async({page})=>{
  await backend(page);await loginAdmin(page);
- await page.locator('.okr-tree-goal').first().click();
+ await page.getByRole('button',{name:'اهداف و نتایج کلیدی',exact:true}).click();
+ await page.locator('.okr-goal-name button').first().click();
  await expect(page.getByRole('dialog',{name:'جزئیات هدف OKR'})).toBeVisible();
  await page.getByRole('dialog',{name:'جزئیات هدف OKR'}).getByRole('button',{name:'ثبت Check-in'}).first().click();
  const modal=page.getByRole('dialog',{name:'فرم مدیریت OKR'});
  await modal.getByRole('spinbutton').fill('2.6');
- await modal.getByRole('button',{name:'ذخیره آزمایشی'}).click();
+ await modal.getByRole('button',{name:'ذخیره'}).click();
  await expect(modal).toHaveCount(0);
  await expect(page.getByRole('dialog',{name:'جزئیات هدف OKR'})).toContainText('۲٫۶');
 });
@@ -59,7 +63,7 @@ test('cycle management lists all periods and creates new ones without leaving th
  await create.getByRole('textbox',{name:'نام دوره'}).fill('بهار ۱۴۰۶');
  await expect(create.getByRole('textbox',{name:'تاریخ شروع (شمسی)'})).toHaveValue('۱۴۰۶/۰۱/۰۱');
  await expect(create.getByRole('textbox',{name:'تاریخ پایان (شمسی)'})).toHaveValue('۱۴۰۶/۰۳/۳۱');
- await create.getByRole('button',{name:'ذخیره آزمایشی'}).click();
+ await create.getByRole('button',{name:'ذخیره'}).click();
  await expect(create).toHaveCount(0);
  await expect(manager.locator('.okr-cycle-item')).toHaveCount(3);
  await expect(manager.getByRole('heading',{name:'بهار ۱۴۰۶'})).toBeVisible();
@@ -69,7 +73,7 @@ test('cycle management lists all periods and creates new ones without leaving th
  await spring.getByRole('button',{name:'ویرایش تاریخ‌ها'}).click();
  await expect(create.getByRole('heading',{name:'ویرایش دوره'})).toBeVisible();
  await create.getByRole('textbox',{name:'تاریخ شروع (شمسی)'}).fill('۱۴۰۶/۰۱/۱۰');
- await create.getByRole('button',{name:'ذخیره آزمایشی'}).click();
+ await create.getByRole('button',{name:'ذخیره'}).click();
  await expect(create).toHaveCount(0);
  await expect(spring).toContainText('۱۰ فروردین ۱۴۰۶');
  await manager.locator('.okr-cycle-item').filter({has:page.getByRole('heading',{name:'زمستان ۱۴۰۵'})}).getByRole('button',{name:'مشاهده دوره'}).click();
@@ -90,22 +94,24 @@ test('top breadcrumbs are removed from the integrated process workspace, KPI and
 test('keeps automatic schedule status without displaying expected percentages',async({page})=>{
  await page.clock.setFixedTime(new Date('2026-11-16T12:00:00Z'));
  await backend(page);await loginAdmin(page);
- await expect(page.locator('.okr-tree-goal .okr-status').first()).toHaveText('نیازمند توجه');
+ await page.getByRole('button',{name:'اهداف و نتایج کلیدی',exact:true}).click();
+ await expect(page.locator('.okr-list-row .okr-status').first()).toHaveText('نیازمند توجه');
  await expect(page.locator('.okr-card-expected')).toHaveCount(0);
- await page.locator('.okr-tree-goal').first().click();
+ await page.locator('.okr-goal-name button').first().click();
  const details=page.getByRole('dialog',{name:'جزئیات هدف OKR'});
  await expect(details.locator('.okr-pace-detail')).toHaveCount(0);
  await expect(details.locator('.okr-detail-summary .okr-status')).toHaveText('نیازمند توجه');
  await details.getByRole('button',{name:'بستن جزئیات'}).click();
  for(const name of ['اهداف و نتایج کلیدی','پایش و عملکرد']){
   await page.getByRole('navigation',{name:'بخش‌های مدیریت OKR'}).getByRole('button',{name,exact:true}).click();
-  await expect(page.locator('main')).not.toContainText('انتظار');
+  await expect(page.locator('.okr-card-expected,.okr-pace-detail')).toHaveCount(0);
  }
 });
 
 test('OKR links contain KPI records without direct process links',async({page})=>{
  await backend(page);await loginAdmin(page);
- await page.locator('.okr-tree-goal').first().click();
+ await page.getByRole('button',{name:'اهداف و نتایج کلیدی',exact:true}).click();
+ await page.locator('.okr-goal-name button').first().click();
  const details=page.getByRole('dialog',{name:'جزئیات هدف OKR'});
  await details.getByRole('tab',{name:'ارتباطات'}).click();
  await expect(details.locator('a[href*="/kpis/"]')).not.toHaveCount(0);
@@ -129,7 +135,7 @@ test('administrators can add, disable and reactivate strategic pillars',async({p
  const form=page.getByRole('dialog',{name:'فرم مدیریت OKR'});
  await form.getByLabel('عنوان هدف').fill('افزایش دقت گردش اطلاعات');
  await form.getByLabel('محور استراتژیک').selectOption(newName);
- await form.getByRole('button',{name:'ذخیره آزمایشی'}).click();
+ await form.getByRole('button',{name:'ذخیره'}).click();
  const detail=page.getByRole('dialog',{name:'جزئیات هدف OKR'});
  await expect(detail).toContainText(newName);
  await detail.getByRole('button',{name:'بستن جزئیات'}).click();
@@ -137,12 +143,11 @@ test('administrators can add, disable and reactivate strategic pillars',async({p
  await page.reload();
  await manager.click();
  await expect(active).not.toBeChecked();
- await page.locator('.okr-axis-filter summary').click();
- await page.locator('.okr-axis-filter input[type=checkbox]').filter({visible:true}).and(page.getByRole('checkbox',{name:/بهبود گردش اطلاعات/})).check();
- await expect(page.getByRole('button',{name:'جزئیات هدف افزایش دقت گردش اطلاعات'})).toBeVisible();
+ await page.locator('.okr-axis-card').filter({hasText:newName}).click();
+ await expect(page.getByRole('button',{name:'افزایش دقت گردش اطلاعات',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'هدف جدید',exact:true}).click();
  await expect(form.getByLabel('محور استراتژیک').locator('option').filter({hasText:newName})).toHaveCount(0);
- await form.getByRole('button',{name:'بستن فرم'}).click();
+ await form.getByRole('button',{name:'انصراف'}).click();
  await active.check();
  await page.getByRole('button',{name:'هدف جدید',exact:true}).click();
  await form.getByLabel('محور استراتژیک').selectOption(newName);

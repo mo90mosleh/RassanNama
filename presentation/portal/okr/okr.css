@@ -341,3 +341,106 @@ button.okr-metric:hover, button.okr-info-row:hover { background: #eef6f4; }
 .okr-goals-content .okr-goal-row-wrap { padding-inline:0; gap:6px; }
 .okr-goals-content .okr-kr-badge { white-space:nowrap; }
 .okr-goals-content .okr-kr-badge[aria-expanded="true"] svg { transform:rotate(180deg); }
+
+.okr-overview .okr-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.okr-overview .okr-metric{background:#f8eded}
+.okr-overview .okr-metric:nth-child(2){background:#eaf5f2}
+.okr-overview .okr-metric:nth-child(3){background:#edf3fa}
+.okr-overview .okr-metric span{font-size:14px}
+.okr-overview .okr-metric small{font-size:12px}
+.okr-overview-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;align-items:start}
+.okr-comparison-chart{display:flex;gap:12px;list-style:none;margin:16px 0 0;padding:0}
+.okr-comparison-chart li{display:grid;grid-template-rows:148px auto;gap:8px;min-width:0;flex:1;text-align:center;font-size:12px}
+.okr-comparison-track{display:flex;align-items:end;justify-content:center;border-bottom:1px solid var(--okr-border);padding-top:22px}
+.okr-comparison-column{position:relative;width:75%;max-width:96px;background:#a9cedd;border-radius:6px 6px 0 0}
+.okr-comparison-column strong{position:absolute;bottom:100%;inset-inline:0;font-size:12px;white-space:nowrap}
+.okr-comparison-chart .is-current .okr-comparison-column{background:#25786c}
+.okr-comparison-chart .is-current>span{font-weight:700}
+.okr-axis-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(64px,110px) auto;align-items:center;gap:10px;text-align:start;width:100%;border:0;border-bottom:1px solid var(--okr-border);background:transparent;color:inherit;padding:12px 4px}
+.okr-axis-card small{display:block;margin-top:4px;color:var(--text-secondary)}
+.okr-axis-card .okr-progress{margin-bottom:3px}
+.okr-axis-card>svg{grid-column:3}
+.okr-axis-card:hover{background:#eef6f4}
+.okr-followups .okr-view-toggle{width:fit-content;margin-bottom:14px}
+.okr-followup-progress,.okr-followup-actions{display:flex;align-items:center;gap:8px}
+.okr-followup-progress .okr-progress{min-width:48px;flex:1}
+.okr-followup-actions{flex-wrap:wrap}
+@media(max-width:760px){.okr-overview-grid{grid-template-columns:minmax(0,1fr)}}
+
+.okr-overview { display:grid; gap:14px; }
+.okr-overview .okr-metrics { gap:14px; margin:0; }
+.okr-overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+.okr-overview-grid > .okr-panel { min-width:0; margin:0; }
+.okr-overview-axis { grid-column:1/-1; }
+.okr-overview-grid .okr-panel-head { min-height:44px; }
+.okr-status-chart li { display:block; }
+.okr-status-chart button {
+ display:grid;
+ grid-template-rows:148px auto;
+ gap:8px;
+ width:100%;
+ height:100%;
+ padding:0;
+ border:0;
+ border-radius:6px;
+ font:inherit;
+ color:inherit;
+ background:transparent;
+ cursor:pointer;
+}
+.okr-status-chart button:hover { background:var(--surface-subtle,#f6f8fb); }
+.okr-status-chart button:focus-visible { outline:2px solid var(--okr-accent); outline-offset:2px; }
+.okr-status-chart .okr-comparison-column { background:#8a97a4; }
+.okr-status-chart [data-status="ON_TRACK"] .okr-comparison-column { background:#268473; }
+.okr-status-chart [data-status="AT_RISK"] .okr-comparison-column { background:#d5a92f; }
+.okr-status-chart [data-status="OFF_TRACK"] .okr-comparison-column { background:#bf5261; }
+.okr-summary-results { flex-basis:100%; }
+.okr-summary-results ul { list-style:none; margin:0; padding:0 12px; }
+.okr-summary-results li { justify-content:space-between; border:0; padding:4px 0; }
+@media(max-width:760px) {
+ .okr-overview-grid { grid-template-columns:minmax(0,1fr); }
+ .okr-overview .okr-metrics { grid-template-columns:minmax(0,1fr); }
+ .okr-status-chart { gap:5px; }
+}
+
+@media(min-width:1000px) {
+ .okr-workspace-strategy > .okr-overview {
+  flex:1 0 auto;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:10px;
+ }
+ .okr-overview-grid > .okr-panel { display:flex; flex-direction:column; }
+ .okr-overview-grid .okr-comparison-chart { flex:1; min-height:155px; }
+ .okr-overview .okr-metrics,.okr-overview-grid { gap:10px; }
+ .okr-overview-grid {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+ }
+ .okr-overview-axis { grid-column:auto; }
+ .okr-overview-grid .okr-comparison-chart { gap:6px; margin-block-start:8px; }
+ .okr-overview-grid .okr-comparison-chart li,
+ .okr-overview-grid .okr-status-chart button {
+  grid-template-rows:minmax(95px,1fr) auto;
+ }
+ .okr-overview-axis .okr-axis-card { padding-block:8px; }
+}
+
+@media(max-width:760px) {
+ .okr-goal-toolbar .okr-expand-results { grid-column:2; }
+}
+
+.okr-workspace .workspace-tab-label-short { display:none; }
+@media(max-width:760px) {
+ .okr-workspace .workspace-tab-label { display:none; }
+ .okr-workspace .workspace-tab-label-short { display:inline; }
+ .okr-workspace .okr-goal-toolbar {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(96px,auto);
+  gap:6px;
+ }
+ .okr-goal-toolbar .okr-search { min-width:0; width:100%; }
+ .okr-goal-toolbar .okr-search input::placeholder { font-size:13px; }
+ .okr-goal-toolbar select { min-width:0; width:100%; }
+ .okr-goal-toolbar .okr-view-toggle { flex-wrap:nowrap; justify-self:start; }
+ .okr-goal-toolbar .okr-view-toggle>button { min-width:44px; min-height:44px; padding:0; }
+ .okr-goal-toolbar .okr-view-toggle>button>span { display:none; }
+}
