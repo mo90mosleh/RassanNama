@@ -33,30 +33,35 @@ function loadShortcuts(key: string, defaults: Shortcut[]): Shortcut[] {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
     if (Array.isArray(value)) {
       return value.filter((item): item is Shortcut =>
-        item && kinds.includes(item.kind) && typeof item.id === 'string');
+        item && kinds.includes(item.kind) && typeof item.id === 'string' &&
+        (item.title === undefined || typeof item.title === 'string'));
     }
   } catch {/* Browser storage unavailable. */}
   return defaults;
 }
 
 export function QuickLinks({data}: {data: Data}) {
-  const portfolio = loadPortfolio(data.organization.id, data.organization.name, data.user.role === 'ADMIN');
+  const objectives = data.authorization
+    ? (data.authorization.fullOkr ? data.okr?.portfolio.objectives ?? [] : [])
+    : loadPortfolio(data.organization.id, data.organization.name, data.user.role === 'ADMIN').objectives;
   const destinations: Record<Kind, Destination[]> = {
     url: [],
     process: data.nodes.filter(node => node.kind === 'PROCESS'),
     kpi: data.kpis,
-    objective: portfolio.objectives.map(goal => ({id: goal.id, name: goal.title})),
+    objective: objectives.map(goal => ({id: goal.id, name: goal.title})),
     powerBi: availablePowerBiReports(data),
   };
-  const owner = data.user.email.trim().toLowerCase() || data.user.name;
-  const key = 'nama-quick-links-v1:' + JSON.stringify([data.organization.id, owner]);
-  return <QuickLinkList key={key} storageKey={key} defaults={[]} destinations={destinations}/>;
+  const owner = data.authorization ? data.user.id : data.user.email.trim().toLowerCase() || data.user.name;
+  if (!owner) return null;
+  const prefix = data.authorization ? 'rassan-quick-links-v2:' : 'nama-quick-links-v1:';
+  const key = prefix + JSON.stringify([data.organization.id, owner]);
+  return <QuickLinkList key={key} storageKey={key} protectedDestinations={Boolean(data.authorization)} destinations={destinations}/>;
 }
 
-function QuickLinkList({storageKey, defaults, destinations}: {
-  storageKey: string; defaults: Shortcut[]; destinations: Record<Kind, Destination[]>;
+function QuickLinkList({storageKey, protectedDestinations, destinations}: {
+  storageKey: string; protectedDestinations: boolean; destinations: Record<Kind, Destination[]>;
 }) {
-  const [links, setLinks] = useState(() => loadShortcuts(storageKey, defaults));
+  const [links, setLinks] = useState(() => loadShortcuts(storageKey, []));
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<Kind>('process');
   const [id, setId] = useState('');
@@ -70,6 +75,9 @@ function QuickLinkList({storageKey, defaults, destinations}: {
 
   const matches = choices.filter(item => normalizeSearch(item.name).includes(normalizeSearch(query)));
   const picked = choices.find(item => item.id === id);
+  const visibleLinks = protectedDestinations ? links.filter(link => link.kind === 'url'
+    ? Boolean(externalUrl(link.id))
+    : destinations[link.kind].some(destination => destination.id === link.id)) : links;
 
   function save(next: Shortcut[]) {
     try {
@@ -129,7 +137,7 @@ function QuickLinkList({storageKey, defaults, destinations}: {
       <button className="primary" disabled={kind==='url'?!url.trim()||!title.trim():!id}>ذخیره لینک</button>
     </form>}
     {error && <p className="alert error" role="alert">{error}</p>}
-    {links.length ? <ul className="quick-link-grid">{links.map(link => {
+    {visibleLinks.length ? <ul className="quick-link-grid">{visibleLinks.map(link => {
       const type = types[link.kind];
       const Icon = type.icon;
       const item = destinations[link.kind].find(destination => destination.id === link.id);

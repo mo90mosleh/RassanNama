@@ -249,6 +249,41 @@ test('personal employee gets My Objectives without access to the full OKR worksp
   await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
 });
 
+test('Viewer quick links use trusted account storage and only currently authorized destinations',async ({page})=>{
+  const organization='10000000-0000-4000-8000-000000000000';
+  const owner='20000000-0000-4000-8000-000000000001';
+  const other='20000000-0000-4000-8000-000000000002';
+  const portfolio={cycles:[],objectives:[{id:'objective-fixture',title:'هدف قابل مشاهده'}],keyResults:[],checkins:[],pillars:[]};
+  await mockSession(page,'VIEWER',portfolio);
+  await page.goto('./#/login');
+  await page.evaluate(({organization,owner,other})=>{
+    const key=id=>'rassan-quick-links-v2:'+JSON.stringify([organization,id]);
+    localStorage.setItem(key(owner),JSON.stringify([
+      {kind:'process',id:'previous-access',title:'عنوان محرمانه قبلی'},
+      {kind:'url',id:'javascript:void(0)',title:'نشانی نامعتبر'},
+    ]));
+    localStorage.setItem(key(other),JSON.stringify([{kind:'url',id:'https://second.example.invalid/',title:'لینک حساب دیگر'}]));
+    localStorage.setItem('nama-quick-links-v1:'+JSON.stringify([organization,'fixture@example.invalid']),
+      JSON.stringify([{kind:'url',id:'https://legacy.example.invalid/',title:'لینک قدیمی'}]));
+  },{organization,owner,other});
+  await submit(page,'synthetic-password','Viewer');
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/dashboard');
+  const links=page.getByRole('region',{name:'لینک‌های سریع'});
+  await expect(links.getByText('هنوز لینک سریعی اضافه نکرده‌اید.')).toBeVisible();
+  await expect(links.getByText(/عنوان محرمانه قبلی|نشانی نامعتبر|لینک حساب دیگر|لینک قدیمی/)).toHaveCount(0);
+  await links.getByRole('button',{name:'افزودن لینک'}).click();
+  await links.getByLabel('نوع لینک').selectOption('objective');
+  await links.getByLabel('مقصد',{exact:true}).fill('هدف');
+  await links.getByRole('button',{name:'هدف قابل مشاهده'}).click();
+  await links.getByRole('button',{name:'ذخیره لینک'}).click();
+  const objective=links.getByRole('link',{name:/هدف قابل مشاهده/});
+  await expect(objective).toHaveAttribute('href',/#\/okr\/objective-fixture$/);
+  await page.reload();
+  await expect(objective).toBeVisible();
+  await expect(links.getByText('عنوان محرمانه قبلی')).toHaveCount(0);
+});
+
 
 test('Admin persists an OKR change through the revision-checked API and sees it after reload',async ({page})=>{
   await mockSession(page);
