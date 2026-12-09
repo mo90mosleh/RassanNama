@@ -13,6 +13,7 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
   const dataRequests=[];
   let revision='fixture-revision';
   let viewerActive=true;
+  const enrolled=[];
   const measurements=[];
   const processId='70000000-0000-4000-8000-000000000001';
   const raci=[{id:'fixture-raci',process_id:processId,activity_label:'فعالیت آزمایشی',role_label_or_position_id:'سمت قدیمی آزمایشی',raci_type:'C',note:'یادداشت آزمایشی'}];
@@ -62,7 +63,17 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
       await route.fulfill({json:[
         {user_id:authId,username:'Admin',role:'ADMIN',person_id:null,active:true},
         {user_id:'20000000-0000-4000-8000-000000000002',username:'Viewer',role:'VIEWER',person_id:null,active:viewerActive},
+        ...enrolled,
       ]});
+      return;
+    }
+    if(path.endsWith('/rassan_enroll_verified_identity')){
+      expect(role).toBe('ADMIN');
+      const params=route.request().postDataJSON();
+      expect(params).toMatchObject({p_user:'20000000-0000-4000-8000-000000000003',
+        p_role:'EMPLOYEE',p_username:'fixture.employee',p_person:'40000000-0000-4000-8000-000000000001'});
+      enrolled.push({user_id:params.p_user,role:params.p_role,username:params.p_username,person_id:params.p_person,active:false});
+      await route.fulfill({json:null});
       return;
     }
     if(path.endsWith('/rassan_change_account_access')){
@@ -472,4 +483,19 @@ test('Admin adds a relational RACI row without replacing legacy records',async (
   await raciSection.getByRole('button',{name:'ذخیرهٔ ردیف',exact:true}).click();
   await expect(raciSection.getByText('فعالیت دوم آزمایشی',{exact:true})).toBeVisible();
   await expect(raciSection.getByText('فعالیت آزمایشی',{exact:true})).toBeVisible();
+});
+
+
+test('Admin enrolls a confirmed employee ID without granting immediate access',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/settings');
+  await page.locator('summary').filter({hasText:'ثبت حساب تأییدشده'}).click();
+  await page.getByLabel('شناسهٔ کاربر تأییدشده',{exact:true}).fill('20000000-0000-4000-8000-000000000003');
+  await page.getByLabel('نام کاربری',{exact:true}).fill('fixture.employee');
+  await page.locator('select[name=person]').selectOption('40000000-0000-4000-8000-000000000001');
+  await page.getByRole('button',{name:'ثبت حساب غیرفعال',exact:true}).click();
+  await expect(page.getByRole('row',{name:/fixture.employee/})).toContainText('غیرفعال');
 });

@@ -27,7 +27,8 @@
 - [x] **3f1. Prepare protected Render cutover.** Preserve the origin and links while requiring the same verified Rassan identities as Pages.
 - [x] **3f2. Add self-service password change and split-account session protection.** Keep Documents, password change and logout in the shared account menu across desktop and mobile.
 - [x] **3f3a. Validate position scope administration and personal privilege delegation.**
-- [ ] **3f3b. Complete secure account provisioning, administrator password reset and recovery.** Preserve the existing administrator. Use case-insensitive usernames, distinct Supabase identities, and trusted user-ID-based roles. Test Admin, read-only Viewer, and person-linked employee access across multiple positions. Test anonymous denial, authenticated chart access, scoped processes and KPIs, My Objectives, recovery, revocation, private documents, and Power BI provider boundaries. Keep recovery and SMTP disabled until configured and verified.
+- [x] **3f3b. Enroll verified identities while preserving the existing administrator.**
+- [ ] **3f3c. Complete provider provisioning verification, administrator password reset, and recovery.** Preserve the existing administrator. Use case-insensitive usernames, distinct Supabase identities, and trusted user-ID-based roles. Test Admin, read-only Viewer, and person-linked employee access across multiple positions. Test anonymous denial, authenticated chart access, scoped processes and KPIs, My Objectives, recovery, revocation, private documents, and Power BI provider boundaries. Keep recovery and SMTP disabled until configured and verified.
 - [x] **4a. Set the centralized release candidate version.** Use the same package manifest convention as the approved source and show it in the portal shell and sign-in screen.
 - [x] **4b1. Connect Pages OKR and My Objectives to protected persistence.** Read the scoped portfolio, preserve full Viewer reporting, and save administrator edits through the revision-checked API.
 - [x] **4b2. Connect protected Power BI and KPI monitoring reads.** Load only scoped records and suppress the Pages browser-local fallback.
@@ -206,3 +207,9 @@
 - Protected Pages reads existing RACI and DOA rows through database policies and exposes row-scoped administrator edits. Legacy textual role labels are retained; no sample records are inserted. The additive APQC table supplies approved classifications without overwriting process identities or profiles.
 - TypeScript, Pages build and 108 unit/backend tests passed. PostgreSQL verified protected Viewer reads and mutation denial and Admin classification of processes, followed by the synthetic restore rehearsal. The focused affected Playwright cases verified Viewer read access and an Admin RACI insertion without replacing the existing record.
 - The authorized Rassan APQC mapping and any documented governance imports still require customer-side reconciliation.
+
+### Phase 3f3b — verified identity enrollment
+
+- The existing dedicated administrator can claim the Admin username while signed in to their original Auth identity. Admin can enroll verified Viewer and employee Auth user IDs as inactive memberships. Employees must reference an actual person; enrollment cannot overwrite an existing membership. An independent activation step is required.
+- PostgreSQL verified identity preservation, separate inactive Viewer membership, and unverified identity rejection. TypeScript, Pages build and 108 unit/backend tests passed. Nineteen protected browser cases passed together; the new enrollment case passed on focused rerun after tightening its field locator.
+- No real accounts were enrolled. Validate the approved mailbox alias, the existing administrator, and provider password-reset and recovery workflows in restricted staging.

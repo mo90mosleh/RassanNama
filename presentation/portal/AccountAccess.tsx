@@ -1,3 +1,4 @@
+import {VerifiedAccountEnrollment} from './VerifiedAccountEnrollment';
 import {useEffect,useState} from 'react';
 import {authClient,signOut} from './auth';
 import {Modal} from './Modal';
@@ -84,6 +85,9 @@ export function AccountAccess({data}:{data:Data}){
         </tr>;
       })}</tbody>
     </table> :null}
+    {accounts&&<VerifiedAccountEnrollment data={data} canClaimAdmin={accounts.some(account=>
+      account.user_id===data.user.id&&account.role==='ADMIN'&&!account.person_id&&!account.username
+    )} onChange={async()=>setAccounts(await readAccounts())}/>}
     {confirm&&<Modal className="panel padded" label="تأیید تغییر دسترسی" onClose={()=>{if(!pending)setConfirm(null);}}>
       <h2>{actions[confirm.action]} {name(confirm.account)}</h2>
       <p>نشست‌های فعلی این حساب دیگر به داده‌های سازمان دسترسی نخواهند داشت.</p>

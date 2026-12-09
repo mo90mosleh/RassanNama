@@ -1,8 +1,5 @@
-import {PositionAccess} from './PositionAccess';
-import {MailSettings} from './MailSettings';
 import {PasswordChange} from './PasswordChange';
 import {KpiProfileEditor} from './KpiProfileEditor';
-import {AccountAccess} from './AccountAccess';
 import {MyObjectives} from './MyObjectives';
 import {openTableRow,useTableSort} from './SortableTable';
 import {routeQuery} from './ui';
@@ -21,6 +18,9 @@ import{Documents,Requirements}from'./References';import{ProcessProfile}from'./Pr
 import{lazy,Suspense,useEffect,useRef,useState,type FormEvent}from'react';import{LayoutDashboard,Network,ClipboardList,ChartNoAxesCombined,Settings as SettingsIcon,ChevronLeft,ChevronDown,ArrowLeft,UserRound,ShieldCheck,Save,LogIn,Menu,X}from'lucide-react';
 import{loadData,mutate,config}from'./api';import type{Data,Process}from'./types';import{Heading,Empty,Link,go,currentPath,number,errorMessage}from'./ui';import logo from'./assets/rassan-en.png';import{TargetArrowIcon}from'./TargetArrowIcon';import'./style.css';import'./mobile.css';import'./assistance-layout.css';import'./design-system.css';import'./chart-shell.css';
 
+const AccountAccess=lazy(()=>import('./AccountAccess').then(module=>({default:module.AccountAccess})));
+const PositionAccess=lazy(()=>import('./PositionAccess').then(module=>({default:module.PositionAccess})));
+const MailSettings=lazy(()=>import('./MailSettings').then(module=>({default:module.MailSettings})));
 const KpiMonitoring=lazy(()=>import('./KpiMonitoring').then(module=>({default:module.KpiMonitoring})));
 const Chart=lazy(()=>import('./Chart').then(module=>({default:module.Chart})));
 const ProcessWorkspace=lazy(()=>import('./ProcessWorkspace').then(module=>({default:module.ProcessWorkspace})));

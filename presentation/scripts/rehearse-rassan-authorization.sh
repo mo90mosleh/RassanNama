@@ -70,6 +70,9 @@ sql < supabase/migrations/20261209113957_rassan_apqc_classifications.sql
 sql < tests/rassan-apqc-classifications.sql
 printf '%s\n' 'Rassan APQC, RACI and DOA role assertions passed.'
 
+sql < supabase/migrations/20261209114156_rassan_verified_account_enrollment.sql
+sql < tests/rassan-verified-account-enrollment.sql
+printf '%s\n' 'Rassan verified enrollment and administrator identity assertions passed.'
 
 if [[ "${1:-}" == "--restore" ]]; then
   umask 077
