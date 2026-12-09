@@ -26,7 +26,8 @@
 - [x] **3e. Implement administrator account access operations.** Stage the account directory, activation, deactivation and session cutoff under an authenticated administrator.
 - [x] **3f1. Prepare protected Render cutover.** Preserve the origin and links while requiring the same verified Rassan identities as Pages.
 - [x] **3f2. Add self-service password change and split-account session protection.** Keep Documents, password change and logout in the shared account menu across desktop and mobile.
-- [ ] **3f3. Complete secure account provisioning, administrator password reset and recovery.** Preserve the existing administrator. Use case-insensitive usernames, distinct Supabase identities, and trusted user-ID-based roles. Test Admin, read-only Viewer, and person-linked employee access across multiple positions. Test anonymous denial, authenticated chart access, scoped processes and KPIs, My Objectives, recovery, revocation, private documents, and Power BI provider boundaries. Keep recovery and SMTP disabled until configured and verified.
+- [x] **3f3a. Validate position scope administration and personal privilege delegation.**
+- [ ] **3f3b. Complete secure account provisioning, administrator password reset and recovery.** Preserve the existing administrator. Use case-insensitive usernames, distinct Supabase identities, and trusted user-ID-based roles. Test Admin, read-only Viewer, and person-linked employee access across multiple positions. Test anonymous denial, authenticated chart access, scoped processes and KPIs, My Objectives, recovery, revocation, private documents, and Power BI provider boundaries. Keep recovery and SMTP disabled until configured and verified.
 - [x] **4a. Set the centralized release candidate version.** Use the same package manifest convention as the approved source and show it in the portal shell and sign-in screen.
 - [x] **4b1. Connect Pages OKR and My Objectives to protected persistence.** Read the scoped portfolio, preserve full Viewer reporting, and save administrator edits through the revision-checked API.
 - [x] **4b2. Connect protected Power BI and KPI monitoring reads.** Load only scoped records and suppress the Pages browser-local fallback.
@@ -193,3 +194,8 @@
 
 - Adapted the approved viewport, dialog, and responsive workspace rules to the Rassan shell. TypeScript, build, 108 unit/backend tests and a focused Playwright viewport check passed. Visually reviewed synthetic dashboard captures at 1440 px and 390 px. The mobile launcher cleared the navigation and carousel artwork loaded after correcting JPEG handling in the local preview.
 - The full browser regression at the preceding SMTP candidate completed with 19 passed, 86 failed and 1 skipped. Many legacy cases expected anonymous pages or used the old login fixture. The complete suite remains a release gate. Migrate those fixtures to the protected entry point before treating browser results as comprehensive.
+
+### Phase 3f3a — position scope and personal delegation
+
+- Admin can manage the five supplemental position permissions and explicit process visibility from Settings. The write is transactional and checks the previous scope before changing grants. Dedicated Viewer cannot be promoted. Personal promotion retains the person reference and requires a fresh session.
+- Local PostgreSQL verified Viewer denial, stale-write rejection, atomic updates, effective employee permissions, and personal identity preservation. The candidate backup/restore rehearsal also passed with these changes. TypeScript, Pages build, 108 unit/backend tests and 17 protected Playwright cases passed.

@@ -62,6 +62,10 @@ sql < tests/rassan-mail-privileges.sql
 printf '%s\n' 'Rassan SMTP credential isolation and activation assertions passed.'
 
 
+sql < supabase/migrations/20261209073726_rassan_position_access_administration.sql
+sql < tests/rassan-position-access-administration.sql
+printf '%s\n' 'Rassan position scope and personal administrator delegation assertions passed.'
+
 if [[ "${1:-}" == "--restore" ]]; then
   umask 077
   restore_files="$(mktemp -d)"

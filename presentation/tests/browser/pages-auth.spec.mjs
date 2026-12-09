@@ -14,6 +14,7 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
   let revision='fixture-revision';
   let viewerActive=true;
   const measurements=[];
+  let positionScope={permissions:[],processes:[]};
   const fixtureKpi={id:'80000000-0000-4000-8000-000000000001',name:'شاخص آزمایشی',code:'SYN-K1',readiness_status:'DEFINED',updated_at:'2026-01-01T00:00:00Z'};
   await page.route('**/auth/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
@@ -73,6 +74,21 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     }
     if(path.endsWith('/rassan_access_context')){
       await route.fulfill({json:{fullOkr:role!=='EMPLOYEE',powerBi:role!=='EMPLOYEE',orgCurrentObjectives:role!=='EMPLOYEE',departmentIds:['50000000-0000-4000-8000-000000000001']}});
+      return;
+    }
+    if(path.endsWith('/positions')&&role==='ADMIN'){
+      await route.fulfill({json:[{id:'60000000-0000-4000-8000-000000000001',title:'سمت آزمایشی',org_unit_id:'50000000-0000-4000-8000-000000000001'}]});
+      return;
+    }
+    if(path.endsWith('/rassan_position_scope')||path.endsWith('/rassan_save_position_scope')){
+      expect(role).toBe('ADMIN');
+      const input=route.request().postDataJSON();
+      expect(input.p_position).toBe('60000000-0000-4000-8000-000000000001');
+      if(path.endsWith('/rassan_save_position_scope')){
+        expect(input.p_expected).toEqual(positionScope);
+        positionScope={permissions:input.p_permissions,processes:input.p_processes};
+      }
+      await route.fulfill({json:positionScope});
       return;
     }
     if(path.endsWith('/persons')){
@@ -386,4 +402,24 @@ test('approved adaptive frame fills desktop and mobile without covering the bott
       await page.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-dashboard-'+viewport.width+'.png',animations:'disabled'});
     }
   }
+});
+
+
+test('Admin saves and reloads an additional permission for a specific position',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/settings');
+  await page.locator('summary').filter({hasText:'دسترسی سمت‌ها'}).click();
+  const position=page.getByRole('combobox',{name:'سمت برای تنظیم دسترسی'});
+  await position.selectOption('60000000-0000-4000-8000-000000000001');
+  const grant=page.getByRole('checkbox',{name:'مشاهدهٔ داشبوردهای Power BI'});
+  await grant.check();
+  await page.getByRole('button',{name:'ذخیرهٔ دسترسی سمت'}).click();
+  await expect(page.getByText('دسترسی‌ها ذخیره شدند.',{exact:true})).toBeVisible();
+  await page.reload();
+  await page.locator('summary').filter({hasText:'دسترسی سمت‌ها'}).click();
+  await position.selectOption('60000000-0000-4000-8000-000000000001');
+  await expect(grant).toBeChecked();
 });

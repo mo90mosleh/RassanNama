@@ -4,9 +4,9 @@ import {Modal} from './Modal';
 import type {Data} from './types';
 
 type AccountRow={user_id:string;username:string|null;role:'ADMIN'|'VIEWER'|'EMPLOYEE';person_id:string|null;active:boolean};
-type Action='activate'|'deactivate'|'revoke';
+type Action='activate'|'deactivate'|'revoke'|'promote'|'demote';
 const roles={ADMIN:'مدیر',VIEWER:'مشاهده‌گر',EMPLOYEE:'حساب کارکنان'};
-const actions={activate:'فعال‌سازی',deactivate:'غیرفعال‌سازی',revoke:'لغو نشست‌ها'};
+const actions={activate:'فعال‌سازی',deactivate:'غیرفعال‌سازی',revoke:'لغو نشست‌ها',promote:'اعطای دسترسی مدیریت',demote:'حذف دسترسی مدیریت'};
 
 export function AccountAccess({data}:{data:Data}){
   const orgId=data.organization.id;
@@ -40,9 +40,10 @@ export function AccountAccess({data}:{data:Data}){
     setMessage('');
     setError('');
     try{
-      const {error}=await authClient.rpc('rassan_change_account_access',{
-        p_org:orgId,p_user:account.user_id,p_action:action,
-      }).abortSignal(AbortSignal.timeout(10000)).retry(false);
+      const changeRole=action==='promote'||action==='demote';
+      const args=changeRole?{p_org:orgId,p_user:account.user_id,p_admin:action==='promote'}:
+        {p_org:orgId,p_user:account.user_id,p_action:action};
+      const {error}=await authClient.rpc(changeRole?'rassan_change_personal_admin':'rassan_change_account_access',args).abortSignal(AbortSignal.timeout(10000)).retry(false);
       if(error)throw Error('تغییر دسترسی انجام نشد.');
       setConfirm(null);
       setMessage('وضعیت دسترسی به‌روزرسانی شد.');
@@ -75,6 +76,10 @@ export function AccountAccess({data}:{data:Data}){
             </button>}
             {account.active&&<button type="button" className="text-button"
               onClick={()=>setConfirm({account,action:'revoke'})}>{actions.revoke}</button>}
+            {!own&&account.person_id&&account.role!=='VIEWER'&&<button type="button" className="text-button"
+              onClick={()=>setConfirm({account,action:account.role==='ADMIN'?'demote':'promote'})}>
+              {account.role==='ADMIN'?actions.demote:actions.promote}
+            </button>}
           </td>
         </tr>;
       })}</tbody>
