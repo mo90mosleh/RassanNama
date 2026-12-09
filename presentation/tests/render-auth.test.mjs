@@ -1,10 +1,50 @@
-import{test}from'node:test';import assert from'node:assert/strict';
-process.env.NODE_ENV='test';const{createHandler}=await import('../render/server.mjs');
-const env={APP_ORIGIN:'https://private.example.test',PRESENTATION_ADMIN_KEY:'test-admin-key-long-enough',PRESENTATION_VIEWER_KEY:'test-viewer-key-long-enough',SESSION_SECRET:'test-signing-secret-long-enough',DEMO_WRITE_TOKEN:'test-capability-long-enough',PRESENTATION_ORG_ID:'8847c22d-0282-5b07-80b1-d34bc41a4efa'};
-const request=(path,opts={})=>new Request(env.APP_ORIGIN+path,opts);
-const login=(key,origin=env.APP_ORIGIN)=>request('/login',{method:'POST',headers:{origin,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({key})});
-test('private Render blocks anonymous and spoofed Sites identity',async()=>{const h=createHandler(env);for(const headers of [{},{'oai-authenticated-user-email':'owner@example.test','oai-authenticated-user-full-name':'ADMIN'}]){assert.equal((await h(request('/api/data',{headers}))).status,401);assert.equal((await h(request('/',{headers}))).status,303);}assert.equal((await h(request('/health'))).status,200);});
-test('key login issues secure signed session and server derives role',async()=>{let actor,forwarded;const h=createHandler(env,{fetch:async(req,e)=>{actor=e.REQUEST_IDENTITY;forwarded=req.headers;return Response.json(actor);}});assert.equal((await h(login('wrong'))).status,401);assert.equal((await h(login(env.PRESENTATION_ADMIN_KEY,'https://bad.test'))).status,403);for(const role of ['ADMIN','VIEWER']){const r=await h(login(env['PRESENTATION_'+role+'_KEY']));assert.equal(r.status,303);const cookie=r.headers.get('set-cookie');assert.match(cookie,/HttpOnly; Secure; SameSite=Lax/);await h(request('/api/data',{headers:{cookie,'oai-authenticated-user-email':'attacker'}}));assert.equal(actor.role,role);assert.equal(forwarded.get('oai-authenticated-user-email'),null);assert.equal((await h(request('/api/data',{headers:{cookie:cookie.replace('__Host-rassan=','__Host-rassan=x')}}))).status,401);}});
-test('key rotation invalidates issued sessions and login has rate limit',async()=>{const h=createHandler(env,{fetch:async()=>Response.json({ok:true})});const r=await h(login(env.PRESENTATION_ADMIN_KEY));const rotated=createHandler({...env,PRESENTATION_ADMIN_KEY:env.PRESENTATION_ADMIN_KEY+'rotated'});assert.equal((await rotated(request('/api/data',{headers:{cookie:r.headers.get('set-cookie')}}))).status,401);for(let i=0;i<10;i++)assert.equal((await h(login('bad'),'isolated-client')).status,401);assert.equal((await h(login('bad'),'isolated-client')).status,429);});
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,rm,symlink,writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
 
-test('viewer session cannot mutate even with forged admin headers',async()=>{const h=createHandler(env),r=await h(login(env.PRESENTATION_VIEWER_KEY));const cookie=r.headers.get('set-cookie');const response=await h(request('/api/org-units',{method:'POST',headers:{cookie,origin:env.APP_ORIGIN,'Content-Type':'application/json','oai-authenticated-user-email':'owner@example.test'},body:JSON.stringify({name:'blocked'})}));assert.equal(response.status,403);});
+process.env.NODE_ENV='test';
+const {createHandler}=await import('../render/server.mjs');
+const env={APP_ORIGIN:'https://private.example.test'};
+const request=(path,options)=>new Request(env.APP_ORIGIN+path,options);
+
+test('Render blocks legacy data and shared-key login even with spoofed identity headers',async ()=>{
+  const handle=createHandler(env);
+  const headers={'oai-authenticated-user-email':'fixture@example.invalid',cookie:'__Host-rassan=fake'};
+  for(const path of ['/api/data','/api/org-units']){
+    assert.equal((await handle(request(path,{headers}))).status,401);
+  }
+  assert.equal((await handle(request('/login',{method:'POST',headers}))).status,405);
+  assert.equal((await handle(request('/health'))).status,200);
+});
+
+test('Render preserves entry URLs through the same authenticated portal shell',async ()=>{
+  const handle=createHandler(env);
+  for(const path of ['/login','/organization/chart?tab=fixture','/kpis/power-bi/report-fixture']){
+    const response=await handle(request(path));
+    assert.equal(response.status,302);
+    assert.equal(response.headers.get('location'),'/#'+path);
+  }
+  const response=await handle(request('/'));
+  assert.equal(response.status,200);
+  assert.match(await response.text(),/"authEnabled":true/);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  for(const path of ['/rassan-presentation.json','/namayar-groq-test.html','/assets/%2E%2E%2Findex.html']){
+    assert.equal((await handle(request(path))).status,404);
+  }
+});
+
+test('Render refuses a legacy snapshot build and assets escaping the artifact',async ()=>{
+  const scratch=await mkdtemp(join(tmpdir(),'rassan-render-test-'));
+  try{
+    const pages=join(scratch,'pages');
+    await mkdir(join(pages,'assets'),{recursive:true});
+    await writeFile(join(pages,'index.html'),'<script>{"authEnabled":true,"snapshotPath":"./legacy.json"}</script>');
+    await writeFile(join(scratch,'outside.js'),'synthetic outside artifact');
+    await symlink(join(scratch,'outside.js'),join(pages,'assets','escape.js'));
+    const handle=createHandler(env,{pagesRoot:pages});
+    assert.equal((await handle(request('/'))).status,503);
+    assert.equal((await handle(request('/assets/escape.js'))).status,404);
+  }finally{await rm(scratch,{recursive:true,force:true});}
+});
