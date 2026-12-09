@@ -40,6 +40,11 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     expect(route.request().postDataJSON()).toEqual({username:'Viewer',password:'synthetic-password'});
     await route.fulfill({json:{access_token:token,refresh_token:'test-refresh-token'}});
   });
+  await page.route('**/functions/v1/rassan-mail-settings',async route=>{
+    expect(role).toBe('ADMIN');
+    expect(route.request().postDataJSON().action).toBe('read');
+    await route.fulfill({json:{settings:null,passwordConfigured:false,revision:null,verifiedAt:null,enabled:false}});
+  });
   await page.route('**/rest/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     expect(route.request().headers().authorization).toBe('Bearer '+token);
@@ -340,4 +345,17 @@ test('mobile account drawer has the same Documents, password and sign-out action
   await expect(drawer.getByRole('link',{name:'مستندات',exact:true})).toBeVisible();
   await expect(drawer.getByRole('link',{name:'تغییر رمز عبور',exact:true})).toBeVisible();
   await expect(drawer.getByRole('button',{name:'خروج از حساب',exact:true})).toBeVisible();
+});
+
+
+test('SMTP settings are an Admin subsection and start disabled',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.goto('./#/settings');
+  await page.locator('summary').filter({hasText:'تنظیمات ایمیل و SMTP'}).click();
+  await expect(page.getByText('SMTP غیرفعال است.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'فعال‌سازی SMTP',exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('رمز SMTP',{exact:true})).toHaveValue('');
 });

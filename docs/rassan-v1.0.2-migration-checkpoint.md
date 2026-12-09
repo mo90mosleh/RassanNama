@@ -33,7 +33,8 @@
 - [x] **4b4. Enable manual KPI profile editing for Admin.** Save protected fields by the existing KPI ID and reject stale edits.
 - [ ] **4b5. Transfer and validate the remaining approved functionality.** Adapt the approved layouts, chart modes and geometry, processes and APQC, RACI/DOA, KPI/OKR and Jalali periods, Power BI, Quick Links, Namasaz, guided tours, settings, feedback improvements, and shared account menu to Rassan. Verify desktop and mobile, with Documents in the account menu. Preserve Rassan branding, integrations, and disabled feedback.
 - [x] **5a. Prepare scoped Namayar and the Groq privacy boundary.** Keep employee answers within the protected portal and restrict the staged external provider to fixed public prompts after membership verification.
-- [ ] **5b. Complete remaining Rassan service validation and SMTP.** Preserve Groq and stage updates to `namayar-groq-test`, including authenticated context and accurate product guidance. Test permission changes and prevent restricted data and personalized history from reaching external LLMs. Rehearse SMTP and secure account provisioning with synthetic accounts. Preserve the current administrator's credentials and require verification for identity changes.
+- [x] **5b1. Stage protected SMTP settings and test operations.** Store encrypted credentials and keep the profile disabled pending verified test delivery.
+- [ ] **5b2. Complete remaining Rassan service and provider validation.** Preserve Groq and stage updates to `namayar-groq-test`, including authenticated context and accurate product guidance. Test permission changes and prevent restricted data and personalized history from reaching external LLMs. Rehearse SMTP and secure account provisioning with synthetic accounts. Preserve the current administrator's credentials and require verification for identity changes.
 - [ ] **6. Validate release readiness.** Record TypeScript, production build, backend, PostgreSQL/RLS, Playwright, and visually reviewed desktop and mobile evidence. Label mock and hosted validation. Verify backup, restoration, data preservation, security review, and provisioning readiness. Prepare a Persian release report and staged deployment sequence.
 - [ ] **7. Production deployment and validation.** Obtain release clearance after phase 6. Follow the approved deployment sequence and validate production before marking Rassan upgraded or tagging an official release.
 
@@ -174,3 +175,9 @@
 
 - The same account actions appear on desktop and mobile. Documents are available through the account menu. Signed-in users change their own password by verifying the current one through Supabase Auth. The staged Auth trigger cuts off Rassan sessions for the changed identity while leaving other accounts unaffected.
 - TypeScript, protected build, 106 unit/backend tests, local PostgreSQL password session assertions, and 14 focused Playwright tests passed. Browser mocks covered Viewer self-service password change and sign-out and the mobile account menu. Admin reset, recovery, real provider validation and secure provisioning are pending.
+
+### Phase 5b1 — protected SMTP configuration
+
+- Staged an Admin-only Settings subsection, encrypted secret storage, pinned relay endpoints, implicit TLS and STARTTLS, and an explicitly permitted unauthenticated plaintext relay mode. Changes disable the profile until a test to an approved recipient is accepted. No SMTP settings, test recipients or secrets were added to Git.
+- Deno checked the three staged Edge Functions. The PostgreSQL suite verified raw credential-table isolation and activation constraints. TypeScript, protected Pages build, 108 unit/backend tests, and 15 focused Playwright tests passed. SMTP connection and delivery tests used a fake transport and synthetic settings.
+- Actual Rassan SMTP settings, provider reachability, and delivery receipt remain pending in a restricted staging environment. Recovery remains disabled.

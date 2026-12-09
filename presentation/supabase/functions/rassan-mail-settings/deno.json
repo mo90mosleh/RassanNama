@@ -1,0 +1,7 @@
+{
+  "nodeModulesDir": "none",
+  "imports": {
+    "ipaddr.js": "npm:ipaddr.js@2.2.0",
+    "nodemailer": "npm:nodemailer@8.0.10"
+  }
+}

@@ -8,3 +8,6 @@ verify_jwt = false
 [functions.namayar-groq-test]
 # Membership is verified on every request through the authenticated Rassan Data API.
 verify_jwt = false
+
+[functions.rassan-mail-settings]
+verify_jwt = false

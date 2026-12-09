@@ -1,0 +1,21 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:ipaddr.js@2.2.0": "2.2.0",
+    "npm:nodemailer@8.0.10": "8.0.10"
+  },
+  "npm": {
+    "ipaddr.js@2.2.0": {
+      "integrity": "sha512-Ag3wB2o37wslZS19hZqorUnrnzSkpOVy+IiiDEiTqNubEYpYuHWIf6K4psgN2ZWKExS4xhVCrRVfb/wfW8fWJA=="
+    },
+    "nodemailer@8.0.10": {
+      "integrity": "sha512-BLFuSth7QtHOkBzyqTehWWyub0NTRDuK2Q2SQfnGLsrJnzyU+Yeh4WpV1eZGuARFj1xQJHIdnTuJZLP+b9R1GQ=="
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:ipaddr.js@2.2.0",
+      "npm:nodemailer@8.0.10"
+    ]
+  }
+}

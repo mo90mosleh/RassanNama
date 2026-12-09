@@ -49,3 +49,6 @@ printf '%s\n' 'Rassan KPI legacy history, author reference and replay assertions
 sql < supabase/migrations/20261209072725_rassan_password_session_cutoff.sql
 sql < tests/rassan-password-session-cutoff.sql
 printf '%s\n' 'Rassan password-change session isolation assertions passed.'
+sql < supabase/migrations/20261209073000_rassan_mail_settings.sql
+sql < tests/rassan-mail-privileges.sql
+printf '%s\n' 'Rassan SMTP credential isolation and activation assertions passed.'

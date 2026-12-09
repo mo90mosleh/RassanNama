@@ -8,3 +8,9 @@ Use the approved private contact details and Rassan Supabase project. The author
 4. Exercise the Admin, Viewer and employee roles in separate browser profiles. Verify Admin compatibility, approved mutations and the account directory. Verify Viewer chart and cross-module reads, mutation denial, and absence of secrets and administrative data. Verify personal scoping with one and multiple assigned positions. Test a forged client role and a Viewer sharing the administrator's mailbox alias.
 5. Test deactivation, reactivation and session revocation. The Rassan session cutoff blocks authorization for older Auth sessions, including tokens obtained before reactivation. Confirm that a newly authenticated session is required after reactivation. When an operation requires revocation at Auth as well, complete the provider-supported session revocation and verify it separately.
 6. Preserve the validated administrator fallback until approved username login and recovery are verified in staging. Keep all passwords, Auth identifiers, user exports, email details, private dashboard links and identity evidence outside Git and ordinary support threads.
+
+## Staged SMTP verification
+
+A mail operator configures the approved origin, organization, SMTP endpoint, test recipient allowlist and encryption key through the restricted provider settings. Use the administrator Settings subsection to save a disabled profile. Run a connection check, then send to the approved test recipient and verify receipt. Enable the profile only after the test delivery succeeds. Any edit to the profile disables it until it is verified again.
+
+Use implicit TLS or STARTTLS for authenticated SMTP. Allow an unencrypted relay only when the deployment operator has explicitly approved the pinned relay and it requires no credentials. Keep account recovery disabled until recovery-token handling, the verified mailbox, redirects and end-to-end delivery have passed the separate staging tests.
