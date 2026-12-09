@@ -9,7 +9,7 @@
     "typecheck": "tsc -p portal/tsconfig.json",
     "test:e2e": "playwright test",
     "publish:pages": "npm run build && node scripts/publish-pages.mjs",
-    "build:pages": "PAGES_SNAPSHOT=1 npm run build"
+    "build:pages": "npm run build"
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.3",

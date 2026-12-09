@@ -1,11 +1,23 @@
-import{test,expect}from'@playwright/test';
-test.skip(!process.env.PAGES_BASE_PATH,'Public snapshot build only');
-test('public Pages serves real 44-process snapshot without backend or login; grounded assistant works and feedback is disabled',async({page})=>{
- await page.route('https://oozwypufxjkpamkdygjm.supabase.co/**',r=>r.fulfill({status:503,json:{message:'Unavailable'}}));const errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:4175/'))external.push(r.url());});
- await page.goto('./');await expect(page.getByRole('heading',{name:'داشبورد',exact:true})).toBeVisible();await expect(page.locator('.stat').filter({hasText:'فرآیندها'}).locator('strong')).toHaveText('۴۴');await expect(page.locator('.stat').filter({hasText:'مستندات'}).locator('strong')).toHaveText('۹۰');
- await page.goto('./#/processes');await expect(page.locator('tbody tr')).toHaveCount(44);await page.getByLabel('جست‌وجو در فرآیندها').fill('RAS-U013');await page.getByRole('link',{name:'انتقال اسناد نماینده',exact:true}).click();await expect(page.locator('.draft-note')).toContainText('پیش‌نویس');await expect(page.locator('.facts')).toContainText('مالی');await page.locator('details[data-section=documents] > summary').click();await expect(page.locator('.document-list article').first()).toBeVisible();
- await page.reload();await expect(page.getByRole('heading',{name:'انتقال اسناد نماینده',exact:true})).toBeVisible();await page.goto('./#/documents');await expect(page.locator('.document-list article')).toHaveCount(90);await expect(page.locator('.document-list a[target="_blank"]')).toHaveCount(90);
- await page.locator('.profile-menu summary').click();await expect(page.getByRole('link',{name:'ورود به فضای مدیریت'})).toHaveCount(1);
- await expect(page.getByRole('button',{name:'بازخورد',exact:true})).toHaveCount(0);await page.goto('./#/processes/3de185a6-083d-5a05-b6ba-73e2fcb6579f');await page.getByRole('button',{name:'باز کردن نمایار',exact:true}).click();await page.getByRole('textbox',{name:'سؤال از نمایار',exact:true}).fill('این فرآیند چیه؟');await page.getByRole('button',{name:'ارسال سؤال',exact:true}).click();await expect(page.locator('.namayar-message.assistant')).toContainText('مرخصی');await expect(page.locator('.namayar-message.assistant')).toContainText('نسخهٔ ذخیره‌شده');
- expect(errors).toEqual([]);expect(external.every(url=>url.startsWith('https://oozwypufxjkpamkdygjm.supabase.co/'))).toBe(true);
+import {test, expect} from '@playwright/test';
+
+test.skip(!process.env.PAGES_BASE_PATH, 'Protected Rassan Pages build only');
+
+test('signed-out protected routes neither request organizational data nor serve the legacy snapshot', async ({page, request})=>{
+  const dataRequests=[];
+  await page.route('**/rest/v1/**',async route=>{
+    dataRequests.push(route.request().url());
+    await route.abort();
+  });
+
+  for(const hash of ['', '#/organization/chart', '#/processes', '#/documents', '#/admin']){
+    await page.goto('./'+hash);
+    await expect(page.getByRole('heading',{name:'ورود به نما',exact:true})).toBeVisible();
+    await expect(page.locator('.app')).toHaveCount(0);
+  }
+
+  expect(dataRequests).toEqual([]);
+  for(const artifact of ['rassan-presentation.json','namayar-groq-test.html']){
+    const response=await request.get('./'+artifact);
+    expect(response.status()).toBe(404);
+  }
 });

@@ -1,13 +1,96 @@
-import{test,expect}from'@playwright/test';import{readFile}from'node:fs/promises';
-test.skip(!process.env.PAGES_BASE_PATH,'Pages auth build only');
-import{backend}from'./pages-backend.mjs';
-test('password login, persistent managed data, profile save, public fresh read and logout',async({page})=>{const d=await backend(page);await page.goto('./#/login');await page.getByLabel('ایمیل',{exact:true}).fill('mo90mosleh@gmail.com');await page.getByLabel('رمز عبور',{exact:true}).fill('wrong-password');await page.getByRole('button',{name:'ورود',exact:true}).click();await expect(page.getByRole('alert')).toContainText('ورود انجام نشد');await page.getByLabel('رمز عبور',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'ورود',exact:true}).click();await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();await page.goto('./#/organization/chart');await page.getByRole('button',{name:'افزودن واحد',exact:true}).click();await page.getByLabel('نام واحد',{exact:true}).fill('واحد ذخیره‌شده');await page.getByRole('button',{name:'ذخیره',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await page.reload();await page.getByRole('radio',{name:'دپارتمان‌ها',exact:true}).click();await expect(page.getByRole('button',{name:'انتخاب واحد واحد ذخیره‌شده'})).toBeVisible();
- const p=d.nodes.find(n=>n.code==='RAS-U013');await page.goto('./#/processes/'+p.id);await page.getByRole('button',{name:'ویرایش شناسنامه'}).click();await page.getByLabel('هدف فرآیند',{exact:true}).fill('هدف ذخیره‌شده در پایگاه داده');await page.getByRole('button',{name:'ذخیره شناسنامه'}).click();await expect(page.locator('#main .alert[role="status"]')).toContainText('ذخیره شد');await page.reload();await page.locator('details[data-section=profile] > summary').click();await expect(page.getByText('هدف ذخیره‌شده در پایگاه داده',{exact:true})).toBeVisible();
- await page.locator('.profile-menu summary').click();await page.getByRole('button',{name:'خروج از حساب',exact:true}).click();await expect(page.getByRole('heading',{name:'داشبورد',exact:true})).toBeVisible();await page.goto('./#/organization/chart');await page.getByRole('radio',{name:'دپارتمان‌ها',exact:true}).click();await expect(page.getByRole('button',{name:'افزودن واحد',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'انتخاب واحد واحد ذخیره‌شده'})).toBeVisible();});
-test('backend failure shows snapshot honestly and never exposes manager controls',async({page})=>{await page.route('https://oozwypufxjkpamkdygjm.supabase.co/**',r=>r.fulfill({status:503,json:{message:'Unavailable'}}));await page.goto('./#/organization/chart');await expect(page.locator('#main > .alert[role=status]')).toContainText('نسخهٔ ذخیره‌شده');await expect(page.getByRole('button',{name:'افزودن واحد',exact:true})).toHaveCount(0);await page.goto('./#/admin');await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();});
+import {test, expect} from '@playwright/test';
 
-test('confirmation link fallback completes without requiring redirect configuration',async({page})=>{await backend(page);await page.goto('./#/login?mode=confirm');await page.getByLabel('لینک تأیید یا بازیابی',{exact:true}).fill('https://untrusted.example/verify?token=isolated-test-token&type=signup');await page.getByRole('button',{name:'تأیید لینک',exact:true}).click();await expect(page.getByRole('alert')).toContainText('لینک تأیید معتبر Supabase');await page.getByLabel('لینک تأیید یا بازیابی',{exact:true}).fill('https://oozwypufxjkpamkdygjm.supabase.co/auth/v1/verify?token=isolated-test-token&type=signup');await page.getByRole('button',{name:'تأیید لینک',exact:true}).click();await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();});
+test.skip(!process.env.PAGES_BASE_PATH, 'Protected Rassan Pages build only');
 
-test('password recovery link supports setting a new password on the same Pages origin',async({page})=>{await backend(page);await page.goto('./#/login?mode=confirm');await page.getByLabel('لینک تأیید یا بازیابی',{exact:true}).fill('https://oozwypufxjkpamkdygjm.supabase.co/auth/v1/verify?token=isolated-test-token&type=recovery');await page.getByRole('button',{name:'تأیید لینک',exact:true}).click();await expect(page.getByRole('heading',{name:'ثبت رمز جدید',exact:true})).toBeVisible();await page.getByLabel('رمز عبور',{exact:true}).fill('new-strong-password');await page.getByRole('button',{name:'ثبت رمز جدید',exact:true}).click();await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();});
+async function mockSession(page, role='ADMIN'){
+  const authId='20000000-0000-4000-8000-000000000001';
+  const sessionId='30000000-0000-4000-8000-000000000001';
+  const user={id:authId,email:'fixture@example.invalid',app_metadata:{},user_metadata:{}};
+  const encode=(value)=>Buffer.from(JSON.stringify(value)).toString('base64url');
+  const expires=Math.floor(Date.now()/1000)+3600;
+  const token=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:authId,session_id:sessionId,exp:expires})+'.test-signature';
+  let authorized=Boolean(role);
+  const dataRequests=[];
+  await page.route('**/auth/v1/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/token')){
+      if(route.request().postDataJSON().password!=='synthetic-password'){
+        await route.fulfill({status:400,json:{error_code:'invalid_credentials'}});
+        return;
+      }
+      await route.fulfill({json:{access_token:token,refresh_token:'test-refresh-token',expires_at:expires,expires_in:3600,token_type:'bearer',user}});
+    }else if(path.endsWith('/user')){
+      await route.fulfill({json:user});
+    }else if(path.endsWith('/logout')){
+      await route.fulfill({status:204});
+    }else{
+      await route.abort();
+    }
+  });
+  await page.route('**/rest/v1/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    expect(route.request().headers().authorization).toBe('Bearer '+token);
+    if(path.endsWith('/portal_memberships')){
+      await route.fulfill({json:authorized?{role}:null});
+      return;
+    }
 
-test('admin can persist and delete a real training-video reference',async({page})=>{const d=await backend(page);await page.goto('./#/login');await page.getByLabel('ایمیل',{exact:true}).fill('mo90mosleh@gmail.com');await page.getByLabel('رمز عبور',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'ورود',exact:true}).click();await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();await page.goto('./#/processes/3de185a6-083d-5a05-b6ba-73e2fcb6579f');await page.locator('details[data-section=videos] > summary').click();await page.getByRole('button',{name:'افزودن ویدئوی آموزشی',exact:true}).click();await page.getByLabel('عنوان ویدئو',{exact:true}).fill('آموزش مرخصی');await page.getByLabel('نشانی ویدئو',{exact:true}).fill('https://example.test/help.mp4');await page.getByRole('button',{name:'ثبت ویدئو',exact:true}).click();await expect(page.locator('.training-video')).toHaveCount(1);expect(d.trainingVideos).toHaveLength(1);await page.reload();await page.locator('details[data-section=videos] > summary').click();await expect(page.locator('.training-video h3')).toHaveText('آموزش مرخصی');await page.getByRole('button',{name:'پخش ویدئو',exact:true}).click();await expect(page.locator('video')).toHaveAttribute('src','https://example.test/help.mp4');await page.getByRole('dialog',{name:'آموزش مرخصی'}).getByRole('button',{name:'بستن',exact:true}).click();page.once('dialog',x=>x.accept());await page.getByRole('button',{name:'حذف ویدئو آموزش مرخصی',exact:true}).click();await expect(page.locator('.training-video')).toHaveCount(0);expect(d.trainingVideos).toHaveLength(0);});
+    dataRequests.push(path);
+    if(path.endsWith('/organizations')){
+      await route.fulfill({json:[{id:'10000000-0000-4000-8000-000000000000',display_name:'پرتال آزمایشی',name:'سازمان آزمایشی',primary_color:'#176b58',logo_data_url:null}]});
+      return;
+    }
+    await route.fulfill({json:[]});
+  });
+  return {dataRequests,revoke(){authorized=false;}};
+}
+
+async function submit(page, password='synthetic-password'){
+  await page.getByLabel('ایمیل',{exact:true}).fill('fixture@example.invalid');
+  await page.getByLabel('رمز عبور',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'ورود',exact:true}).click();
+}
+
+test('existing email login supports Admin access and clears protected content at sign-out',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page,'incorrect');
+  await expect(page.getByRole('alert')).toContainText('ورود انجام نشد');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.locator('.profile-menu summary').click();
+  await page.getByRole('button',{name:'خروج از حساب',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'ورود به نما',exact:true})).toBeVisible();
+  await expect(page.locator('.app')).toHaveCount(0);
+});
+
+test('Admin session with a revoked membership is gated before any organizational fetch',async ({page})=>{
+  const mock=await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  const loaded=mock.dataRequests.length;
+  mock.revoke();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'ورود به نما',exact:true})).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('دسترسی فعال');
+  expect(mock.dataRequests).toHaveLength(loaded);
+});
+
+test('signed-in Viewer sees the authenticated chart but cannot open settings',async ({page})=>{
+  await mockSession(page,'VIEWER');
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/settings');
+  await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
+});
+
+test('recovery links are gated until the account recovery service is configured',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login?mode=password');
+  await expect(page.getByRole('heading',{name:'ورود به نما',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'ثبت رمز جدید',exact:true})).toHaveCount(0);
+});

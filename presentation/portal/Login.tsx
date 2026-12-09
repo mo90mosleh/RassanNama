@@ -1,10 +1,44 @@
 import {version} from '../package.json';
-import{useState,type FormEvent}from'react';import{authClient}from'./auth';import{Heading,go,errorMessage,routeQuery}from'./ui';import type{Role}from'./types';
-export function Login({refresh}:{refresh:()=>Promise<Role>}){const[mode,setMode]=useState<'login'|'password'|'confirm'>(()=>{const mode=routeQuery().get('mode');return mode==='confirm'?'confirm':mode==='password'?'password':'login';}),[pending,setPending]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
- async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(!authClient||pending)return;setError('');setMessage('');setPending(true);const f=new FormData(e.currentTarget),email=String(f.get('email')||'').trim(),password=String(f.get('password')||'');try{
- if(mode==='login'){const{error}=await authClient.auth.signInWithPassword({email,password});if(error)throw Error('ورود انجام نشد. ایمیل، رمز و تأییدشدن ایمیل را بررسی کنید.');go(await refresh()==='ADMIN'?'/admin':'/organization/chart');}
- else if(mode==='confirm'){const link=new URL(String(f.get('confirmation_url')||''));const type=link.searchParams.get('type');const token=link.searchParams.get('token_hash')||link.searchParams.get('token');if(link.origin!==new URL(window.__PORTAL_CONFIG__.url!).origin||link.pathname!=='/auth/v1/verify'||!token||!['signup','email','recovery'].includes(type??''))throw Error('لینک تأیید معتبر Supabase را از ایمیل کپی کنید.');const{error}=await authClient.auth.verifyOtp({token_hash:token,type:type as 'signup'|'email'|'recovery'});if(error)throw Error('لینک تأیید معتبر نیست یا منقضی شده است. دوباره درخواست دهید.');if(type==='recovery'){setMode('password');setMessage('هویت تأیید شد. رمز جدید را ثبت کنید.');}else{go(await refresh()==='ADMIN'?'/admin':'/organization/chart');}}
- else{const{data,error}=await authClient.auth.updateUser({password});if(error||!data.user)throw Error('تغییر رمز انجام نشد. ابتدا لینک بازیابی معتبر را باز کنید.');setMessage('رمز جدید ثبت شد.');go(await refresh()==='ADMIN'?'/admin':'/organization/chart');}
- }catch(e){setError(errorMessage(e));}finally{setPending(false);}}
- return <><Heading title={mode==='password'?'ثبت رمز جدید':mode==='confirm'?'تأیید لینک ایمیل':'ورود به نما'} description="با حساب سازمانی وارد شوید تا اطلاعات همکاران در چارت نمایش داده شود."/><section className="panel settings-panel"><form onSubmit={submit}>{mode==='confirm'&&<label>لینک تأیید یا بازیابی<input name="confirmation_url" aria-label="لینک تأیید یا بازیابی" type="url" dir="ltr" required maxLength={4096} autoComplete="off"/><small>اگر لینک ایمیل شما را به سامانه برنگرداند، خود لینک را در اینجا وارد کنید.</small></label>}{mode!=='password'&&mode!=='confirm'&&<label>ایمیل<input name="email" type="email" dir="ltr" required maxLength={254} autoComplete="username"/></label>}{mode!=='confirm'&&<label>رمز عبور<input name="password" aria-label="رمز عبور" type="password" dir="ltr" minLength={mode==='login'?1:12} maxLength={128} required autoComplete={mode==='login'?'current-password':'new-password'}/>{mode!=='login'&&<small>حداقل ۱۲ نویسه؛ از رمز مخصوص این سامانه استفاده کنید.</small>}</label>}{error&&<p className="alert error" role="alert">{error}</p>}{message&&<p className="alert" role="status">{message}</p>}<button className="primary" disabled={pending||!authClient}>{pending?'در حال انجام…':mode==='login'?'ورود':mode==='confirm'?'تأیید لینک':'ثبت رمز جدید'}</button></form><small dir="ltr">v{version}</small></section></>;
+import {useState, type FormEvent} from 'react';
+import {authClient} from './auth';
+import type {Role} from './types';
+import {Heading, go, errorMessage} from './ui';
+
+export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:string}) {
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState('');
+
+  async function submit(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(!authClient||pending)return;
+    setPending(true);
+    setError('');
+    const fields=new FormData(event.currentTarget);
+    try{
+      const {error}=await authClient.auth.signInWithPassword({
+        email:String(fields.get('email')??'').trim(),
+        password:String(fields.get('password')??''),
+      });
+      if(error)throw Error('ورود انجام نشد. اطلاعات ورود را بررسی کنید.');
+      go(await refresh()==='ADMIN'?'/admin':'/organization/chart');
+    }catch(error){
+      setError(errorMessage(error));
+    }finally{
+      setPending(false);
+    }
+  }
+
+  return <>
+    <Heading title="ورود به نما" description="برای دسترسی به اطلاعات سازمان وارد شوید."/>
+    <section className="panel settings-panel">
+      <form onSubmit={submit}>
+        <label>ایمیل<input name="email" type="email" dir="ltr" required maxLength={254} autoComplete="username"/></label>
+        <label>رمز عبور<input name="password" type="password" dir="ltr" required maxLength={128} autoComplete="current-password"/></label>
+        {message&&!error&&<p role="status">{message}</p>}
+        {error&&<p className="alert error" role="alert">{error}</p>}
+        <button className="primary" disabled={pending||!authClient}>{pending?'در حال انجام…':'ورود'}</button>
+      </form>
+      <small dir="ltr">v{version}</small>
+    </section>
+  </>;
 }

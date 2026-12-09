@@ -10,10 +10,10 @@ import{kpiOrganization}from'./kpi-organization';
 import{PageContextProvider}from'./namayar/PageContextProvider';import{Namayar}from'./namayar/Namayar';
 import{useOrganizationFilters,OrganizationFilters,OrganizationFilterNote}from'./OrganizationFilters';
 import{Shell}from'./Shell';
-import{Login}from'./Login';import{authClient,signOut}from'./auth';
+import{Login}from'./Login';import{authClient,signOut,AuthenticationRequired}from'./auth';
 import{Documents,Requirements}from'./References';import{ProcessProfile}from'./ProcessDetail';
-import{lazy,Suspense,useEffect,useState,type FormEvent}from'react';import{LayoutDashboard,Network,ClipboardList,ChartNoAxesCombined,Settings as SettingsIcon,ChevronLeft,ChevronDown,ArrowLeft,UserRound,ShieldCheck,Save,LogIn,Menu,X}from'lucide-react';
-import{loadData,loadInitialSnapshot,mutate,config}from'./api';import type{Data,Process}from'./types';import{Heading,Empty,Link,go,currentPath,number,errorMessage}from'./ui';import logo from'./assets/rassan-en.png';import{TargetArrowIcon}from'./TargetArrowIcon';import'./style.css';import'./mobile.css';import'./assistance-layout.css';import'./design-system.css';import'./chart-shell.css';
+import{lazy,Suspense,useEffect,useRef,useState,type FormEvent}from'react';import{LayoutDashboard,Network,ClipboardList,ChartNoAxesCombined,Settings as SettingsIcon,ChevronLeft,ChevronDown,ArrowLeft,UserRound,ShieldCheck,Save,LogIn,Menu,X}from'lucide-react';
+import{loadData,mutate,config}from'./api';import type{Data,Process}from'./types';import{Heading,Empty,Link,go,currentPath,number,errorMessage}from'./ui';import logo from'./assets/rassan-en.png';import{TargetArrowIcon}from'./TargetArrowIcon';import'./style.css';import'./mobile.css';import'./assistance-layout.css';import'./design-system.css';import'./chart-shell.css';
 
 const KpiMonitoring=lazy(()=>import('./KpiMonitoring').then(module=>({default:module.KpiMonitoring})));
 const Chart=lazy(()=>import('./Chart').then(module=>({default:module.Chart})));
@@ -60,7 +60,9 @@ function SettingsPage({data,refresh}:{data:Data;refresh:()=>Promise<void>}){cons
  return <><Heading title="تنظیمات سازمان" description="نام، لوگو و رنگ فضای سازمان را مدیریت کنید."/><section className="panel settings-panel"><h2>سازمان و هویت بصری</h2><form onSubmit={save}><label>نام سازمان<input name="name" defaultValue={org.name} required maxLength={150}/></label><label>نام نمایشی سامانه<input name="display_name" defaultValue={org.display_name} required maxLength={150}/></label><label>رنگ اصلی برند<input name="primary_color" type="color" defaultValue={org.primary_color}/></label><div className="logo-preview"><img src={image===undefined?org.logo_data_url??logo:image??logo} alt="لوگوی فعلی سازمان"/></div><label>لوگوی سازمان<input type="file" aria-label="لوگوی سازمان" aria-describedby="logo-hint" accept="image/png,image/jpeg,image/webp" onChange={e=>void imageChange(e.target.files?.[0])}/><small id="logo-hint">حداکثر ۱ مگابایت؛ PNG، JPEG یا WebP</small></label>{(image||org.logo_data_url)&&<button className="text-button" type="button" onClick={()=>setImage(null)}>بازگرداندن لوگوی پیش‌فرض</button>}{error&&<p className="alert error" role="alert">{error}</p>}{success&&<p className="alert success" role="status">{success}</p>}<button className="primary" disabled={pending||encoding}><Save size={16}/>{pending?'در حال ذخیره…':encoding?'در حال آماده‌سازی تصویر…':'ذخیره تغییرات'}</button></form></section></>;
 }
 function AccessDenied(){return <><Heading title="دسترسی محدود" description="این بخش فقط برای مدیر سامانه قابل دسترسی است."/><section className="panel empty"><ShieldCheck size={40}/><h2>به حساب مدیر نیاز دارید</h2><p>با حساب مجاز وارد فضای مدیریت شوید.</p>{config.adminUrl?<a className="primary" href={config.adminUrl}>ورود به فضای مدیریت</a>:<p>این نسخه برای مشاهده و ثبت بازخورد است.</p>}</section></>;}
-export function App(){const[data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[path,setPath]=useState(currentPath); useEffect(()=>{
+export function App(){const[data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[loginMessage,setLoginMessage]=useState(''),[path,setPath]=useState(currentPath);
+ const requestVersion=useRef(0);
+ useEffect(()=>{
  if(!data)return;
  const record=()=>{
   const current=currentPath(),query=routeQuery();
@@ -73,31 +75,55 @@ export function App(){const[data,setData]=useState<Data|null>(null),[error,setEr
  window.addEventListener('hashchange',record);
  return()=>{window.removeEventListener('popstate',record);window.removeEventListener('hashchange',record);};
  },[data,path]);
-async function refreshSession(){const v=await loadData();setData(v);setError('');return v.user.role;}
-async function refresh(){await refreshSession();}useEffect(()=>{
- let cancelled=false,liveStarted=false;
- const startLive=()=>{
-  if(cancelled||liveStarted)return;
-  liveStarted=true;
-  void refresh().catch(e=>{if(!cancelled)setError(errorMessage(e));});
- };
- if(config.mode==='public'&&config.authEnabled&&config.snapshotPath){
-  // Give the local public snapshot first chance to paint. If it is slow or
-  // unavailable, never hold the live request beyond the short grace window.
-  const fallbackTimer=window.setTimeout(startLive,2000);
-  void loadInitialSnapshot().then(snapshot=>{
-   if(!cancelled&&snapshot)setData(previous=>previous??snapshot);
-  }).catch(()=>{/* Live data remains available. */}).finally(()=>{
-   window.clearTimeout(fallbackTimer);
-   startLive();
-  });
-  return()=>{cancelled=true;window.clearTimeout(fallbackTimer);};
+ async function refreshSession(){
+  const version=++requestVersion.current;
+  try{
+   const next=await loadData();
+   if(version===requestVersion.current){setData(next);setError('');setLoginMessage('');}
+   return next.user.role;
+  }catch(error){
+   if(version===requestVersion.current){
+    setData(null);
+    if(error instanceof AuthenticationRequired){setLoginMessage(error.message);setError('');}
+    else{setError(errorMessage(error));setLoginMessage('');}
+   }
+   throw error;
+  }
  }
- startLive();
- return()=>{cancelled=true;};
- },[]);useEffect(()=>{const update=()=>setPath(currentPath());window.addEventListener('popstate',update);window.addEventListener('hashchange',update);return()=>{window.removeEventListener('popstate',update);window.removeEventListener('hashchange',update);};},[]);
- useEffect(()=>{if(!authClient)return;const{data:{subscription}}=authClient.auth.onAuthStateChange(event=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED','PASSWORD_RECOVERY'].includes(event)){setTimeout(()=>{void refresh().catch(e=>setError(errorMessage(e)));if(event==='PASSWORD_RECOVERY'&&routeQuery().get('mode')!=='confirm')go('/login?mode=password');},0);}});return()=>subscription.unsubscribe();},[]);
- if(error&&!data)return <main className="startup"><section className="panel padded"><h1>دریافت اطلاعات انجام نشد</h1><p role="alert">{error}</p><button className="primary" onClick={()=>void refresh().catch(e=>setError(errorMessage(e)))}>تلاش دوباره</button></section></main>;if(!data)return <Skeleton/>;
+ async function refresh(){await refreshSession();}
+ useEffect(()=>{
+  void refresh().catch(()=>{});
+  return()=>{requestVersion.current++;};
+ },[]);
+ useEffect(()=>{
+  const update=()=>setPath(currentPath());
+  window.addEventListener('popstate',update);
+  window.addEventListener('hashchange',update);
+  return()=>{window.removeEventListener('popstate',update);window.removeEventListener('hashchange',update);};
+ },[]);
+ useEffect(()=>{
+  if(!authClient)return;
+  let timer:number|undefined;
+  const{data:{subscription}}=authClient.auth.onAuthStateChange(event=>{
+   if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','TOKEN_REFRESHED'].includes(event))return;
+   window.clearTimeout(timer);
+   if(event!=='TOKEN_REFRESHED'){
+    requestVersion.current++;
+    setData(null);
+    setError('');
+   }
+   if(event==='SIGNED_OUT')setLoginMessage('با حساب سازمانی وارد شوید.');
+   else timer=window.setTimeout(()=>{void refresh().catch(()=>{});},0);
+  });
+  return()=>{window.clearTimeout(timer);subscription.unsubscribe();};
+ },[]);
+ if(!data&&config.authEnabled&&(loginMessage||path==='/login')){
+  return <main className="startup"><Login key={location.hash} refresh={refreshSession} message={loginMessage}/></main>;
+ }
+ if(error&&!data){
+  return <main className="startup"><section className="panel padded"><h1>دریافت اطلاعات انجام نشد</h1><p role="alert">{error}</p><button className="primary" onClick={()=>void refresh().catch(()=>{})}>تلاش دوباره</button></section></main>;
+ }
+ if(!data)return <Skeleton/>;
  let content:React.ReactNode;const governanceSection=governanceSectionForPath(path);const admin=data.user.role==='ADMIN';if(path==='/login'&&config.authEnabled)content=<Login key={location.hash} refresh={refreshSession}/>;else if(path==='/dashboard')content=<Dashboard data={data}/>;else if(path==='/organization/chart')content=<Chart data={data} refresh={refresh}/>;else if(path==='/architecture')content=<ProcessWorkspace data={data} section="architecture" refresh={refresh}/>;else if(governanceSection)content=<ProcessWorkspace data={data} section={governanceSection==='apqc'?'apqc':'catalog'} refresh={refresh}/>;else if(path==='/process-map')content=<ProcessWorkspace data={data} section="map" refresh={refresh}/>;else if(path==='/okr'||path.startsWith('/okr/'))content=<OkrWorkspace key={path+':'+data.organization.id+':'+data.user.role} data={data} objectiveId={path.split('/')[2]}/>;else if(path==='/processes')content=<ProcessWorkspace data={data} section="catalog" refresh={refresh}/>;else if(path.startsWith('/processes/'))content=<ProcessWorkspace data={data} section="catalog" detailId={path.split('/')[2]} refresh={refresh}/>;else if(path==='/kpis')content=<KPIList data={data}/>;else if(path.startsWith('/kpis/power-bi/'))content=<KPIList key={path} data={data} reportId={path.split('/')[3]}/>;else if(path.startsWith('/kpis/'))content=<KPIList key={path} id={path.split('/')[2]} data={data}/>;else if(path==='/settings')content=admin?<SettingsPage data={data} refresh={refresh}/>:<AccessDenied/>;else if(path==='/admin')content=admin?<><Heading title="پنل مدیریت" description="مدیریت اطلاعات سازمان، ساختار و شناسنامه‌ها"/><div className="admin-grid">{[['/settings','تنظیمات سازمان','نام، لوگو و رنگ سازمان',SettingsIcon],['/organization/chart','ساختار سازمانی','واحدها، سمت‌ها، افراد و تخصیص‌ها',Network],['/processes','شناسنامهٔ فرآیندها','ثبت و تکمیل اطلاعات فرآیند',ClipboardList]].map(([to,title,desc,Icon])=>{const Component=Icon as typeof SettingsIcon;return <Link to={to as string} className="panel admin-card" key={to as string}><Component size={28}/><h2>{title as string}</h2><p>{desc as string}</p><ArrowLeft size={17}/></Link>;})}</div></>:<AccessDenied/>;else if(path==='/documents')content=<><Heading title="مستندات" description="فایل‌ها و منابع مرتبط با فرآیندها"/><Documents data={data}/></>;else content=<><Heading title="صفحه پیدا نشد"/><Link to="/dashboard" className="primary">بازگشت به داشبورد</Link></>;
  return <PageContextProvider data={data} path={path}><Shell data={data} path={path}><Suspense fallback={<Skeleton/>}>{content}</Suspense></Shell> <Namayar key={data.user.role+':'+Boolean(data.user.email)}/></PageContextProvider>;
 }

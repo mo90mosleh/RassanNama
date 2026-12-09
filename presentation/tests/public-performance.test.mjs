@@ -21,7 +21,11 @@ test('expensive chart and architecture are emitted as route-specific chunks',asy
 test('startup preloads ESM dependencies and leaves help engines deferred',async()=>{
  const html=await readFile(resolve(root,'index.html'),'utf8');
  assert.match(html,/rel="modulepreload"/);
- if(html.includes('snapshotPath'))assert.match(html,/rassan-presentation\.json" as="fetch"[^>]*crossorigin/);
+ assert.doesNotMatch(html,/snapshotPath|rassan-presentation\.json/);
+ const filenames=await readdir(root);
+ for(const privateArtifact of ['rassan-presentation.json','namayar-groq-test.html']){
+  assert.ok(!filenames.includes(privateArtifact),privateArtifact+' must not be published');
+ }
  const entry=html.match(/<script type="module" src="\.\/([^"]+)"/)[1];
  assert.ok((await stat(resolve(root,entry))).size<300000,'main entry must remain below 300KB');
  const chunks=await readdir(resolve(root,'assets/chunks'));
