@@ -32,7 +32,8 @@
 - [x] **4b2. Connect protected Power BI and KPI monitoring reads.** Load only scoped records and suppress the Pages browser-local fallback.
 - [x] **4b3. Persist KPI measurements, revisions and dashboard cards.** Keep legacy measurement IDs and author references. Enforce authorized writes and safe retries on Pages.
 - [x] **4b4. Enable manual KPI profile editing for Admin.** Save protected fields by the existing KPI ID and reject stale edits.
-- [ ] **4b5. Transfer and validate the remaining approved functionality.** Adapt the approved layouts, chart modes and geometry, processes and APQC, RACI/DOA, KPI/OKR and Jalali periods, Power BI, Quick Links, Namasaz, guided tours, settings, feedback improvements, and shared account menu to Rassan. Verify desktop and mobile, with Documents in the account menu. Preserve Rassan branding, integrations, and disabled feedback.
+- [x] **4b5. Adapt the portal viewport and verify a synthetic desktop/mobile dashboard.**
+- [ ] **4b6. Transfer and validate the remaining approved functionality.** Adapt the approved layouts, chart modes and geometry, processes and APQC, RACI/DOA, KPI/OKR and Jalali periods, Power BI, Quick Links, Namasaz, guided tours, settings, feedback improvements, and shared account menu to Rassan. Verify desktop and mobile, with Documents in the account menu. Preserve Rassan branding, integrations, and disabled feedback.
 - [x] **5a. Prepare scoped Namayar and the Groq privacy boundary.** Keep employee answers within the protected portal and restrict the staged external provider to fixed public prompts after membership verification.
 - [x] **5b1. Stage protected SMTP settings and test operations.** Store encrypted credentials and keep the profile disabled pending verified test delivery.
 - [ ] **5b2. Complete remaining Rassan service and provider validation.** Preserve Groq and stage updates to `namayar-groq-test`, including authenticated context and accurate product guidance. Test permission changes and prevent restricted data and personalized history from reaching external LLMs. Rehearse SMTP and secure account provisioning with synthetic accounts. Preserve the current administrator's credentials and require verification for identity changes.
@@ -187,3 +188,8 @@
 
 - `bash presentation/scripts/rehearse-rassan-authorization.sh --restore` passed in a disposable PostgreSQL 17 container. After all staged migrations and authorization assertions, a synthetic Rassan-shaped fixture was dumped and restored into a second database. Table counts, complete row digests and policy definitions matched. Restored Viewer could read the historical KPI revisions and OKR check-in and could not update KPIs.
 - Actual Supabase backup/PITR, external document/Power BI restore and live browser export reconciliation remain separate evidence gates.
+
+### Phase 4b5 — adaptive workspace
+
+- Adapted the approved viewport, dialog, and responsive workspace rules to the Rassan shell. TypeScript, build, 108 unit/backend tests and a focused Playwright viewport check passed. Visually reviewed synthetic dashboard captures at 1440 px and 390 px. The mobile launcher cleared the navigation and carousel artwork loaded after correcting JPEG handling in the local preview.
+- The full browser regression at the preceding SMTP candidate completed with 19 passed, 86 failed and 1 skipped. Many legacy cases expected anonymous pages or used the old login fixture. The complete suite remains a release gate. Migrate those fixtures to the protected entry point before treating browser results as comprehensive.

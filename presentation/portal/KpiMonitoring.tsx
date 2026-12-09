@@ -217,7 +217,7 @@ export function KpiMonitoring({data, profiles, reportId,refresh}: {data: Data; r
     {data.kpis.map(kpi => <option key={kpi.id} value={kpi.id}>{kpi.name} ({kpi.code})</option>)}
   </select>;
 
-  return <div className={'kpi-workspace'+(tab==='dashboard'&&model.cards.length>0&&model.cards.length<=4?' kpi-workspace-fit':'')}>
+  return <div className={'kpi-workspace layout-fill'+(tab==='dashboard'&&model.cards.length>0&&model.cards.length<=4?' kpi-workspace-fit':'')}>
     <div className="module-toolbar">
       <nav className="process-workspace-tabs" aria-label="بخش‌های شاخص‌های عملکرد">
         {tabs.filter(([id])=>id!=='power-bi'||powerBiAllowed).map(([id, title, Icon]) => <button key={id} type="button" className={tab === id ? 'active' : ''}

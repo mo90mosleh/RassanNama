@@ -355,7 +355,7 @@ export function OkrWorkspace({data,objectiveId}:{data:Data;objectiveId?:string})
    </tr>;
   })}</tbody></table></div>:<p className="okr-empty">نتیجهٔ کلیدی مطابق فیلتر پیدا نشد.</p>}
  </section>;
- return <div ref={ref} className={'okr-workspace okr-workspace-'+tab}>
+ return <div ref={ref} className={'okr-workspace okr-workspace-'+tab+' layout-fill'}>
   <div className="module-toolbar">
    <nav className="process-workspace-tabs" aria-label="بخش‌های مدیریت OKR">{tabs.map((t,i)=><button key={t} className={tab===t?'active':''} aria-label={titleByTab[t]} aria-current={tab===t?'page':undefined} onClick={()=>go(t==='strategy'?'/okr':'/okr?tab='+t)}>{i===0?<Network size={17}/>:i===1?<Target size={17}/>:<ChartColumnIncreasing size={17}/>}<span className="workspace-tab-label">{titleByTab[t]}</span><span className="workspace-tab-label-short" aria-hidden="true">{['مرور','اهداف','پایش'][i]}</span></button>)}</nav>
    <div className="okr-heading-actions"><label className="okr-cycle-control"><CalendarDays size={16}/><select aria-label="دوره OKR" value={cycle?.id??''} onChange={e=>{setActiveCycle(e.target.value);setSelectedId(null);setSelectedPillars([]);}}>{!portfolio.cycles.length&&<option value="">دوره‌ای تعریف نشده</option>}{portfolio.cycles.map(c=><option key={c.id} value={c.id}>{c.title} {c.status==='PLANNING'?'· برنامه‌ریزی':''}</option>)}</select><ChevronDown size={13}/></label>

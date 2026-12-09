@@ -359,3 +359,31 @@ test('SMTP settings are an Admin subsection and start disabled',async ({page})=>
   await expect(page.getByRole('button',{name:'فعال‌سازی SMTP',exact:true})).toHaveCount(0);
   await expect(page.getByLabel('رمز SMTP',{exact:true})).toHaveValue('');
 });
+
+test('approved adaptive frame fills desktop and mobile without covering the bottom navigation',async ({page})=>{
+  await mockSession(page,'VIEWER');
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/dashboard');
+  await expect(page.locator('.dashboard-page')).toBeVisible();
+  await expect.poll(()=>page.locator('.dashboard-slide-art').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+
+  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+    await page.setViewportSize(viewport);
+    const dimensions=await page.evaluate(()=>{
+      const workspace=document.querySelector('.workspace-content').getBoundingClientRect();
+      const launcher=document.querySelector('.namayar-launcher').getBoundingClientRect();
+      const bottomBar=document.querySelector('.mobile-bottom-nav').getBoundingClientRect();
+      return {bodyWidth:document.body.scrollWidth,visibleWidth:innerWidth,workspaceHeight:workspace.height,
+        launcherBottom:launcher.bottom,navigationTop:bottomBar.top};
+    });
+    expect(dimensions.bodyWidth).toBeLessThanOrEqual(dimensions.visibleWidth+1);
+    expect(dimensions.workspaceHeight).toBeGreaterThan(viewport.height/2);
+    if(viewport.width<761)expect(dimensions.launcherBottom).toBeLessThanOrEqual(dimensions.navigationTop+1);
+    if(process.env.RASSAN_VISUAL_DIR){
+      await page.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-dashboard-'+viewport.width+'.png',animations:'disabled'});
+    }
+  }
+});

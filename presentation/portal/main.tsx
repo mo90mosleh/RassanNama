@@ -10,3 +10,5 @@ const feedback=document.createElement('div');feedback.id='feedback-mount';docume
 import './workspace-frame.css';
 
 import './mobile-workspaces.css';
+
+import './adaptive-layout.css';
