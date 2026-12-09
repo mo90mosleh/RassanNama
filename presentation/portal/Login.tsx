@@ -1,8 +1,9 @@
 import {version} from '../package.json';
 import {useState, type FormEvent} from 'react';
 import {authClient, signIn} from './auth';
+import {config} from './api';
 import type {Role} from './types';
-import {Heading, go, errorMessage} from './ui';
+import {Heading, Link, go, errorMessage} from './ui';
 
 export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:string}) {
   const [pending,setPending]=useState(false);
@@ -34,6 +35,7 @@ export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:st
         {error&&<p className="alert error" role="alert">{error}</p>}
         <button className="primary" disabled={pending||!authClient}>{pending?'در حال انجام…':'ورود'}</button>
       </form>
+      {config.passwordRecoveryEnabled&&<Link className="text-button" to="/account/recovery">فراموشی رمز عبور</Link>}
       <small dir="ltr">v{version}</small>
     </section>
   </>;

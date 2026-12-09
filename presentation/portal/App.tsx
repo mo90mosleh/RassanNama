@@ -19,6 +19,7 @@ import{lazy,Suspense,useEffect,useRef,useState,type FormEvent}from'react';import
 import{loadData,mutate,config}from'./api';import type{Data,Process}from'./types';import{Heading,Empty,Link,go,currentPath,number,errorMessage}from'./ui';import logo from'./assets/rassan-en.png';import{TargetArrowIcon}from'./TargetArrowIcon';import'./style.css';import'./mobile.css';import'./assistance-layout.css';import'./design-system.css';import'./chart-shell.css';
 
 const AccountAccess=lazy(()=>import('./AccountAccess').then(module=>({default:module.AccountAccess})));
+const PasswordRecovery=lazy(()=>import('./PasswordRecovery').then(module=>({default:module.PasswordRecovery})));
 const PositionAccess=lazy(()=>import('./PositionAccess').then(module=>({default:module.PositionAccess})));
 const MailSettings=lazy(()=>import('./MailSettings').then(module=>({default:module.MailSettings})));
 const KpiMonitoring=lazy(()=>import('./KpiMonitoring').then(module=>({default:module.KpiMonitoring})));
@@ -98,9 +99,9 @@ export function App(){const[data,setData]=useState<Data|null>(null),[error,setEr
  }
  async function refresh(){await refreshSession();}
  useEffect(()=>{
-  void refresh().catch(()=>{});
+  if(!config.passwordRecoveryEnabled||path!=='/account/recovery')void refresh().catch(()=>{});
   return()=>{requestVersion.current++;};
- },[]);
+ },[config.passwordRecoveryEnabled&&path==='/account/recovery']);
  useEffect(()=>{
   const update=()=>setPath(currentPath());
   window.addEventListener('popstate',update);
@@ -123,6 +124,9 @@ export function App(){const[data,setData]=useState<Data|null>(null),[error,setEr
   });
   return()=>{window.clearTimeout(timer);subscription.unsubscribe();};
  },[]);
+ if(config.authEnabled&&config.passwordRecoveryEnabled&&path==='/account/recovery'){
+  return <main className="startup"><Suspense fallback={<Skeleton/>}><PasswordRecovery/></Suspense></main>;
+ }
  if(!data&&config.authEnabled&&(loginMessage||path==='/login')){
   return <main className="startup"><Login key={location.hash} refresh={refreshSession} message={loginMessage}/></main>;
  }

@@ -75,6 +75,7 @@ sql < tests/rassan-verified-account-enrollment.sql
 printf '%s\n' 'Rassan verified enrollment and administrator identity assertions passed.'
 
 sql < supabase/migrations/20261209114224_rassan_recovery_identity.sql
+sql < supabase/migrations/20261209114321_rassan_recovery_redemption.sql
 sql < tests/rassan-recovery-identity.sql
 printf '%s\n' 'Rassan recovery identity, alias isolation and delivery limit assertions passed.'
 

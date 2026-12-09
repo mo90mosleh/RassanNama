@@ -42,7 +42,7 @@ async function seal(value:string,encoded:string){
   const result=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(encoded),new TextEncoder().encode(value));
   return btoa(String.fromCharCode(...iv,...new Uint8Array(result)));
 }
-async function unseal(value:string,encoded:string){
+export async function unseal(value:string,encoded:string){
   const data=Uint8Array.from(atob(value),character=>character.charCodeAt(0));
   const result=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},await key(encoded),data.slice(12));
   return new TextDecoder().decode(result);

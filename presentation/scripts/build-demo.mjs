@@ -48,7 +48,7 @@ const moduleHints=[...initialModules].filter(path=>publicBuild.metafile.outputs[
 const publicConfig=JSON.parse(await readFile('pages-config.json','utf8'));
 if(!publicConfig.organizationId||!publicConfig.url||!publicConfig.publishableKey)throw Error('Protected Pages configuration incomplete');
 function html(mode){
- const cfg=mode==='public'?{...publicConfig,mode,authEnabled:true,adminUrl:'#/login'}:{mode,adminUrl:'/login'};
+ const cfg=mode==='public'?{...publicConfig,mode,authEnabled:true,passwordRecoveryEnabled:process.env.RASSAN_PASSWORD_RECOVERY_UI==='true',adminUrl:'#/login'}:{mode,adminUrl:'/login'};
  const styles=mode==='public'?moduleHints+'<link rel="stylesheet" href="'+publicCssHref+'">':'<style>'+css+'</style>';
  const scripts=mode==='public'?'<script type="module" src="'+publicJsHref+'"></script>':'<script>'+js+'</script>';
  return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#bd2739"><title>نما | مدیریت سازمان و عملکرد</title>'+styles+'</head><body><div id="app"></div><script>window.__ORGDEMO_HASH_ROUTING__='+(mode==='public')+';window.__PORTAL_CONFIG__='+JSON.stringify(cfg)+';</script>'+scripts+'</body></html>';

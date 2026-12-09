@@ -2,12 +2,13 @@ import {VerifiedAccountEnrollment} from './VerifiedAccountEnrollment';
 import {useEffect,useState} from 'react';
 import {authClient,signOut} from './auth';
 import {Modal} from './Modal';
+import {config} from './api';
 import type {Data} from './types';
 
 type AccountRow={user_id:string;username:string|null;role:'ADMIN'|'VIEWER'|'EMPLOYEE';person_id:string|null;active:boolean};
-type Action='activate'|'deactivate'|'revoke'|'promote'|'demote';
+type Action='activate'|'deactivate'|'revoke'|'promote'|'demote'|'reset';
 const roles={ADMIN:'مدیر',VIEWER:'مشاهده‌گر',EMPLOYEE:'حساب کارکنان'};
-const actions={activate:'فعال‌سازی',deactivate:'غیرفعال‌سازی',revoke:'لغو نشست‌ها',promote:'اعطای دسترسی مدیریت',demote:'حذف دسترسی مدیریت'};
+const actions={activate:'فعال‌سازی',deactivate:'غیرفعال‌سازی',revoke:'لغو نشست‌ها',promote:'اعطای دسترسی مدیریت',demote:'حذف دسترسی مدیریت',reset:'درخواست بازنشانی رمز'};
 
 export function AccountAccess({data}:{data:Data}){
   const orgId=data.organization.id;
@@ -41,6 +42,15 @@ export function AccountAccess({data}:{data:Data}){
     setMessage('');
     setError('');
     try{
+      if(action==='reset'){
+        const {error}=await authClient.functions.invoke('rassan-mail-settings/recovery',{
+          body:{action:'admin_reset',target:account.user_id},signal:AbortSignal.timeout(30000),
+        });
+        if(error)throw Error('درخواست بازنشانی ثبت نشد. فعال بودن بازیابی را بررسی کنید.');
+        setConfirm(null);
+        setMessage('درخواست ثبت شد. اگر حساب و ایمیل آن تأیید شده باشند، پیوند به نشانی همان حساب ارسال می‌شود.');
+        return;
+      }
       const changeRole=action==='promote'||action==='demote';
       const args=changeRole?{p_org:orgId,p_user:account.user_id,p_admin:action==='promote'}:
         {p_org:orgId,p_user:account.user_id,p_action:action};
@@ -77,6 +87,8 @@ export function AccountAccess({data}:{data:Data}){
             </button>}
             {account.active&&<button type="button" className="text-button"
               onClick={()=>setConfirm({account,action:'revoke'})}>{actions.revoke}</button>}
+            {config.passwordRecoveryEnabled&&account.active&&account.username&&account.role!=='ADMIN'&&
+              <button type="button" className="text-button" onClick={()=>setConfirm({account,action:'reset'})}>{actions.reset}</button>}
             {!own&&account.person_id&&account.role!=='VIEWER'&&<button type="button" className="text-button"
               onClick={()=>setConfirm({account,action:account.role==='ADMIN'?'demote':'promote'})}>
               {account.role==='ADMIN'?actions.demote:actions.promote}
@@ -90,7 +102,8 @@ export function AccountAccess({data}:{data:Data}){
     )} onChange={async()=>setAccounts(await readAccounts())}/>}
     {confirm&&<Modal className="panel padded" label="تأیید تغییر دسترسی" onClose={()=>{if(!pending)setConfirm(null);}}>
       <h2>{actions[confirm.action]} {name(confirm.account)}</h2>
-      <p>نشست‌های فعلی این حساب دیگر به داده‌های سازمان دسترسی نخواهند داشت.</p>
+      <p>{confirm.action==='reset'?'پیوند به ایمیل تأییدشدهٔ همین حساب ارسال می‌شود. نشست‌های فعلی پس از تغییر رمز لغو می‌شوند.':
+        'نشست‌های فعلی این حساب دیگر به داده‌های سازمان دسترسی نخواهند داشت.'}</p>
       {error&&<p role="alert">{error}</p>}
       <button type="button" className="primary" disabled={pending} onClick={()=>void change()}>تأیید</button>
       <button type="button" className="text-button" disabled={pending} onClick={()=>setConfirm(null)}>انصراف</button>

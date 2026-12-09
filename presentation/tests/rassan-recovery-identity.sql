@@ -16,6 +16,7 @@ BEGIN
   IF has_function_privilege('anon','public.rassan_reserve_self_recovery(uuid,text,text)','EXECUTE')
     OR has_function_privilege('authenticated','public.rassan_reserve_self_recovery(uuid,text,text)','EXECUTE')
     OR has_function_privilege('authenticated','public.rassan_reserve_admin_reset(uuid,uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.rassan_recovery_member_active(uuid,uuid)','EXECUTE')
     OR has_table_privilege('service_role','portal_auth.recovery_attempts','SELECT')
   THEN RAISE EXCEPTION 'Recovery internals were exposed'; END IF;
 END;
@@ -28,6 +29,10 @@ DECLARE
   admin_id constant uuid := '20000000-0000-4000-8000-000000000001';
   viewer_id constant uuid := '20000000-0000-4000-8000-000000000002';
 BEGIN
+  IF NOT public.rassan_recovery_member_active(org,viewer_id)
+    OR public.rassan_recovery_member_active(org,'20000000-0000-4000-8000-000000000003')
+    OR public.rassan_recovery_member_active(org,'20000000-0000-4000-8000-000000000004')
+  THEN RAISE EXCEPTION 'Redemption did not verify active confirmed membership'; END IF;
   IF EXISTS (SELECT FROM public.rassan_reserve_self_recovery(org,'Viewer','owner@example.invalid'))
     OR EXISTS (SELECT FROM public.rassan_reserve_self_recovery(org,'Admin','owner+fixture-viewer@example.invalid'))
     OR EXISTS (SELECT FROM public.rassan_reserve_self_recovery(org,'DisabledFixture','disabled@example.invalid'))
