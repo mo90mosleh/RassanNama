@@ -81,9 +81,13 @@ const guides:Record<string,GuideRow[]>={
   ['#mail-settings-guide','تنظیمات ایمیل و SMTP','مدیر پس از ذخیرهٔ تنظیمات مجاز، اتصال و تحویل به گیرندهٔ آزمایشی تأییدشده را بررسی می‌کند.'],
  ],
  '/admin':[['.admin-grid','بخش‌های مدیریت','از اینجا تنظیمات سازمان، ساختار سازمانی یا شناسنامه‌های فرآیند را باز کنید.']],
+ '/namasaz':[
+  ['.namasaz-grid','انتخاب موضوع','فرآیند، ساختار سازمانی، شاخص یا هدف را انتخاب کنید.'],
+  ['.namasaz-section','ساخت یا ویرایش','پاسخ‌ها را مرحله‌به‌مرحله وارد کنید و پیش‌نمایش را پیش از ثبت بررسی کنید.'],
+ ],
  '/login':[['.settings-panel','ورود به نما','با نام کاربری یا ایمیل تأییدشده و رمز حساب خود وارد شوید.']],
 };
-const adminRoutes=new Set(['/settings','/admin']);
+const adminRoutes=new Set(['/settings','/admin','/namasaz']);
 const adminTargets=new Set(['.chart-header>.tabs','.kpi-workspace>.kpi-actions','.kpi-profile-page .section-edit-action']);
 
 export function tourSteps(path:string,admin:boolean):TourStep[]{

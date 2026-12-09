@@ -661,6 +661,124 @@ test('mobile Viewer tour highlights the available account menu and excludes Admi
   await expect(tour).toHaveCount(0);
 });
 
+test('Namasaz previews an Admin process before committing it through the database',async ({page})=>{
+  await mockSession(page);
+  const group='70000000-0000-4000-8000-000000000007',unit='50000000-0000-4000-8000-000000000001';
+  const nodes=[{id:group,code:'SYN-G',name:'گروه آزمایشی',kind:'GROUP'}];
+  const writes=[];
+  await page.route('**/rest/v1/org_units?**',route=>route.fulfill({json:[{id:unit,name:'واحد آزمایشی',parent_id:null,sort_order:0}]}));
+  await page.route('**/rest/v1/process_nodes?**',async route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:nodes});
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    const node=route.request().postDataJSON();
+    writes.push(node);nodes.push(node);
+    return route.fulfill({json:[{id:node.id}]});
+  });
+  await page.goto('./#/login');
+  await submit(page);
+  await page.getByRole('link',{name:/نماساز/}).click();
+  await page.locator('.namasaz').getByRole('button',{name:'فرآیندها',exact:true}).click();
+  await page.getByRole('button',{name:'تعریف فرآیند جدید',exact:true}).click();
+  const next=page.getByRole('button',{name:'ارسال پاسخ',exact:true});
+  await page.getByLabel('نام فرآیند',{exact:true}).fill('فرآیند جدید آزمایشی');await next.click();
+  await page.getByLabel('کد فرآیند',{exact:true}).fill('SYN-NEW');await next.click();
+  await page.getByRole('combobox',{name:'گروه در معماری فرآیندها',exact:true}).selectOption(group);await next.click();
+  await page.getByRole('combobox',{name:'دپارتمان مالک',exact:true}).selectOption(unit);await next.click();
+  await page.getByLabel('شرح فرآیند',{exact:true}).fill('شرح آزمایشی');await next.click();
+  await page.getByRole('button',{name:'پیش‌نمایش تغییرات',exact:true}).click();
+  await expect(page.getByRole('region',{name:'پیش‌نمایش تغییرات'})).toContainText('فرآیند جدید آزمایشی');
+  expect(writes).toEqual([]);
+  await page.getByRole('button',{name:'تأیید و ثبت',exact:true}).click();
+  await expect(page.getByRole('link',{name:'مشاهدهٔ نتیجه',exact:true})).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({name:'فرآیند جدید آزمایشی',code:'SYN-NEW',kind:'PROCESS',parent_id:group,owner_org_unit_id:unit,
+    organization_id:'10000000-0000-4000-8000-000000000000'});
+  await page.getByRole('link',{name:'مشاهدهٔ نتیجه',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'فرآیند جدید آزمایشی',exact:true})).toBeVisible();
+});
+
+test('Viewer cannot open the Namasaz wizard or its editing controls',async ({page})=>{
+  await mockSession(page,'VIEWER');
+  await page.goto('./#/login');
+  await submit(page,'synthetic-password','Viewer');
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/namasaz');
+  await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
+  await expect(page.locator('.namasaz')).toHaveCount(0);
+});
+
+test('Namasaz submits a single KPI and position-scope transaction after its mobile preview',async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await mockSession(page);
+  const unit='50000000-0000-4000-8000-000000000001';
+  const position='60000000-0000-4000-8000-000000000001';
+  const requests=[];
+  await page.route('**/rest/v1/org_units?**',route=>route.fulfill({json:[{id:unit,name:'واحد آزمایشی',parent_id:null,sort_order:0}]}));
+  await page.route('**/rest/v1/positions?**',route=>route.fulfill({json:[{id:position,title:'سمت آزمایشی',org_unit_id:unit}]}));
+  await page.route('**/rest/v1/rpc/rassan_create_namasaz_kpi',async route=>{
+    const body=route.request().postDataJSON();
+    requests.push(body);
+    await route.fulfill({json:body.p_id});
+  });
+  await page.goto('./#/login');
+  await submit(page);
+  await page.getByRole('link',{name:/نماساز/}).click();
+  await page.locator('.namasaz').getByRole('button',{name:'شاخص‌ها',exact:true}).click();
+  await page.getByRole('button',{name:'تعریف شاخص و شناسنامه',exact:true}).click();
+  const next=page.getByRole('button',{name:'ارسال پاسخ',exact:true});
+  for(const [field,value] of [['نام شاخص','شاخص جدید آزمایشی'],['کد شاخص','SYN-WIZARD'],['تعریف شاخص','تعریف آزمایشی'],
+    ['فرمول محاسبه','جمع'],['واحد سنجش','عدد'],['تناوب','ماهانه'],['منبع داده','آزمایش']]){
+    await page.getByLabel(field,{exact:true}).fill(value);await next.click();
+  }
+  await page.getByRole('combobox',{name:'آمادگی داده',exact:true}).selectOption('DEFINED');await next.click();
+  await page.getByRole('combobox',{name:'دپارتمان مرتبط',exact:true}).selectOption('');await next.click();
+  await page.getByRole('combobox',{name:'سمت مرتبط',exact:true}).selectOption(position);await next.click();
+  await page.getByRole('button',{name:'پیش‌نمایش تغییرات',exact:true}).click();
+  const preview=page.getByRole('region',{name:'پیش‌نمایش تغییرات'});
+  await expect(preview).toContainText('سمت آزمایشی');
+  if(process.env.RASSAN_VISUAL_DIR){
+    await preview.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-namasaz-preview-mobile.png',animations:'disabled'});
+  }
+  expect(requests).toHaveLength(0);
+  await preview.getByRole('button',{name:'تأیید و ثبت',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'تغییر ثبت شد.'})).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({p_unit:null,p_position:position,p_profile:{code:'SYN-WIZARD',readiness_status:'DEFINED'}});
+});
+
+test('Namasaz sends a new objective through the current OKR revision without modifying other records',async ({page})=>{
+  const portfolio={cycles:[{id:'cycle-fixture',title:'دوره آزمایشی',status:'ACTIVE',start_date:'2025-01-01',end_date:'2035-01-01'}],
+    objectives:[],keyResults:[],checkins:[],pillars:[{name:'محور آزمایشی',active:true}]};
+  await mockSession(page,'ADMIN',portfolio);
+  await page.route('**/rest/v1/rpc/rassan_save_okr',async route=>{
+    const body=route.request().postDataJSON();
+    expect(body.p_revision).toBe('fixture-revision');
+    expect(body.p_patch).toEqual({cycles:[],checkins:[],keyResults:[],pillars:[],objectives:[{
+      id:expect.any(String),code:expect.stringMatching(/^O-/),title:'هدف جدید آزمایشی',description:'',cycle_id:'cycle-fixture',
+      parent_id:null,level:'COMPANY',owner_unit_id:null,pillar:'محور آزمایشی',confidence:'ON_TRACK',
+    }]});
+    portfolio.objectives.push(body.p_patch.objectives[0]);
+    await route.fulfill({json:{revision:'fixture-next',portfolio}});
+  });
+  await page.goto('./#/login');
+  await submit(page);
+  await page.getByRole('link',{name:/نماساز/}).click();
+  await page.getByRole('button',{name:'اهداف و نتایج کلیدی',exact:true}).click();
+  await page.getByRole('button',{name:'تعریف هدف',exact:true}).click();
+  const next=page.getByRole('button',{name:'ارسال پاسخ',exact:true});
+  await page.getByLabel('عنوان هدف',{exact:true}).fill('هدف جدید آزمایشی');await next.click();
+  await next.click();
+  await page.getByRole('combobox',{name:'دوره',exact:true}).selectOption('cycle-fixture');await next.click();
+  await page.getByRole('combobox',{name:'محور استراتژیک',exact:true}).selectOption('محور آزمایشی');await next.click();
+  await next.click();
+  await next.click();
+  await page.getByRole('button',{name:'پیش‌نمایش تغییرات',exact:true}).click();
+  await page.getByRole('button',{name:'تأیید و ثبت',exact:true}).click();
+  await expect(page.getByRole('link',{name:'مشاهدهٔ نتیجه',exact:true})).toHaveAttribute('href',/#\/okr\/[a-f\d-]+$/);
+  expect(portfolio.objectives).toHaveLength(1);
+});
+
 test('Viewer chart keeps the person name and orthogonal connections in both position directions',async ({page})=>{
   await mockSession(page,'VIEWER');
   const unitId='50000000-0000-4000-8000-000000000001';
