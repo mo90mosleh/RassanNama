@@ -39,6 +39,12 @@ For each matching key belonging to the Rassan organization, copy its complete va
 
 Exclude every other key, including `nama-auth-v1`, and exclude cookies, IndexedDB, browser profiles and screenshots. Share only a redacted manifest or counts through ordinary support channels. Transfer the JSON and complete manifest only through an approved private data channel. An absent key applies only to the inspected profile and origin.
 
+### دریافت یک فایل برای هر پروفایل
+
+1. در مرورگرِ همان پروفایل، نشانی راسان را که واقعاً برای ویرایش استفاده می‌شد باز کنید. قبل از شروع، مقصد دریافت فایل در مرورگر را روی فضای رمزگذاری‌شده و بدون همگام‌سازی تنظیم کنید یا گزینهٔ پرسیدن مقصد هر دریافت را فعال کنید. شناسهٔ دقیق سازمان و مبدأ تأییدشده را از اپراتور بگیرید.
+2. [اسکریپت استخراج](../presentation/scripts/export-rassan-browser-records.js) را از همین شاخه باز و متن آن را بررسی کنید. آن را در **DevTools → Sources → Snippets** در تب اصلی راسان اجرا کنید. مبدأ را به‌شکل `https://host`، شناسهٔ سازمان و یک نام غیرشخصی مانند `editor-1` وارد کنید. اسکریپت فقط `getItem` را برای سه کلید دقیق فراخوانی می‌کند و یک فایل JSON را محلی دریافت می‌کند.
+3. فایل را در همان فضای خصوصی نگه دارید. فهرست کلیدهای غایب فقط وضعیت همین پروفایل و مبدأ را ثبت می‌کند. برای هر پروفایل یا مبدأ دیگری که ویرایش واقعی در آن انجام شده، این کار را جداگانه تکرار کنید. اگر اجرای Snippet در مرورگر مجاز نیست، از روش دستی بالا استفاده کنید.
+
 ### Validate private exports before reconciliation
 
 In the private manifest, put the organization ID in `organizationId` and one object per export in `entries`. Each entry needs `key` (the full storage key) and `file` (a path relative to the manifest, or an absolute path in approved encrypted storage). Additional origin, profile and export-time fields stay private. Keep missing-key observations separately in the manifest.
@@ -49,4 +55,10 @@ Run the following from the repository checkout, substituting the private manifes
 node presentation/scripts/preflight-rassan-browser-exports.mjs /secure-location/manifest.json
 ```
 
-The command reads the files locally and reports counts only. Status 2 indicates invalid rows or divergent copies with the same stable key and requires an operator's review. Identical copies are counted as duplicates. It never writes exports or selects a winner. For measurement histories, compare all revisions and confirm whether one history supersedes another. For changed OKR or relationship records, reconcile against the live stable-key inventory and preserve the operator's decision in the restricted run log. Rehearse applying the reconciled records to a restored staging copy and compare every expected identity and content digest before any production import.
+Pass all authorized profile bundles together to detect conflicts across profiles:
+
+```sh
+node presentation/scripts/preflight-rassan-browser-exports.mjs /secure-location/rassan-browser-editor-1.json /secure-location/rassan-browser-editor-2.json
+```
+
+The command reads files locally and reports counts only. Status 2 indicates invalid rows or divergent copies with the same stable key and requires an operator's review. Identical copies are counted as duplicates. A bundle with all three keys missing records coverage for that profile and origin only. For measurement histories, compare all revisions and confirm whether one history supersedes another. For changed OKR or relationship records, reconcile against the live stable-key inventory and preserve the operator's decision in the restricted run log. Rehearse applying the reconciled records to a restored staging copy and compare every expected identity and content digest before any production import.

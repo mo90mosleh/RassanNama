@@ -8,6 +8,8 @@ const sectionKeys={
   'nama-process-relations-demo-v1':{additions:'id',updates:'id',deletedIds:'value'},
 };
 const optional=new Set(['reports','pillars']);
+const validOrganizationId=id=>typeof id==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
+const supportedKey=(key,id)=>Object.keys(sectionKeys).find(prefix=>key===prefix+':'+id);
 
 function canonical(value){
   if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';
@@ -27,7 +29,7 @@ function identity(row,key){
 }
 
 export function preflightBrowserExports(organizationId,exports){
-  if(typeof organizationId!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(organizationId)){
+  if(!validOrganizationId(organizationId)){
     throw Error('A valid Rassan organization ID is required in the private manifest.');
   }
   if(!Array.isArray(exports)||!exports.length)throw Error('The private manifest has no export files.');
@@ -37,7 +39,7 @@ export function preflightBrowserExports(organizationId,exports){
   const sections={};
   for(const [index,entry] of exports.entries()){
     const position=index+1;
-    const prefix=Object.keys(sectionKeys).find(prefix=>entry?.key===prefix+':'+organizationId);
+    const prefix=supportedKey(entry?.key,organizationId);
     if(!prefix||!entry.value||typeof entry.value!=='object'||Array.isArray(entry.value)){
       throw Error('Entry '+position+' is not a supported Rassan browser export.');
     }
@@ -74,22 +76,55 @@ async function readJson(path,message){
   catch{throw Error(message);}
 }
 
-async function main(path){
-  if(!path)throw Error('Provide the path to the restricted export manifest.');
-  const manifest=await readJson(path,'Cannot read the restricted export manifest.');
-  if(!Array.isArray(manifest?.entries))throw Error('The restricted manifest needs an entries array.');
+async function main(paths){
+  if(!paths.length)throw Error('Provide at least one restricted manifest or browser bundle.');
+  let organizationId;
+  let missing=0;
   const exports=[];
-  for(const [index,entry] of manifest.entries.entries()){
-    if(typeof entry?.file!=='string'||!entry.file.trim())throw Error('Invalid file entry '+(index+1)+'.');
-    const value=await readJson(resolve(dirname(path),entry.file),'Cannot read export entry '+(index+1)+'.');
-    exports.push({key:entry.key,value});
+  for(const path of paths){
+    const manifest=await readJson(path,'Cannot read a restricted manifest or browser bundle.');
+    if(!validOrganizationId(manifest?.organizationId)||!Array.isArray(manifest.entries)){
+      throw Error('The restricted manifest needs an organization ID and an entries array.');
+    }
+    organizationId??=manifest.organizationId;
+    if(organizationId!==manifest.organizationId)throw Error('Exports must use the same exact organization ID.');
+    const bundle=manifest.format==='rassan-browser-export-v1';
+    if(bundle){
+      const missingPrefixes=Object.keys(sectionKeys).map(prefix=>prefix+':').filter(prefix=>
+        !manifest.entries.some(entry=>entry?.key===prefix+organizationId));
+      if(!Array.isArray(manifest.missingPrefixes)||manifest.missingPrefixes.length!==missingPrefixes.length||
+        new Set(manifest.missingPrefixes).size!==missingPrefixes.length||
+        !manifest.missingPrefixes.every(prefix=>missingPrefixes.includes(prefix))){
+        throw Error('The browser bundle has inconsistent missing-prefix metadata.');
+      }
+      if(new Set(manifest.entries.map(entry=>entry?.key)).size!==manifest.entries.length){
+        throw Error('The browser bundle has duplicate storage keys.');
+      }
+      missing+=missingPrefixes.length;
+    }
+    for(const [index,entry] of manifest.entries.entries()){
+      const position=index+1;
+      if(!supportedKey(entry?.key,organizationId))throw Error('Unsupported storage key in entry '+position+'.');
+      let value;
+      if(bundle){
+        if(typeof entry.valueJson!=='string')throw Error('Invalid browser value in entry '+position+'.');
+        try{value=JSON.parse(entry.valueJson);}catch{throw Error('Invalid JSON in browser entry '+position+'.');}
+      }else{
+        if(typeof entry.file!=='string'||!entry.file.trim())throw Error('Invalid file entry '+position+'.');
+        value=await readJson(resolve(dirname(path),entry.file),'Cannot read export entry '+position+'.');
+      }
+      exports.push({key:entry.key,value});
+    }
   }
 
-  const result=preflightBrowserExports(manifest.organizationId,exports);
+  const result=exports.length?preflightBrowserExports(organizationId,exports):
+    {files:0,invalid:0,duplicates:0,conflicts:0,sections:{}};
+  if(!exports.length&&!missing)throw Error('The restricted manifests have no export entries.');
+  if(missing)result.missing=missing;
   console.log(JSON.stringify(result,null,2));
   if(result.conflicts||result.invalid)process.exitCode=2;
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  main(process.argv[2]).catch(error=>{console.error(error.message);process.exitCode=1;});
+  main(process.argv.slice(2)).catch(error=>{console.error(error.message);process.exitCode=1;});
 }
