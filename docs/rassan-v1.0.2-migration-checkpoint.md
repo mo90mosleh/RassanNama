@@ -270,3 +270,7 @@ Start with phase 1d when the operator can inspect the authorized browser profile
 
 - The protected Viewer case now runs unconditionally with 44 generated processes and 90 generated documents. It verified catalogue counts, three detailed process records, draft status and owners, source steps, exact document destinations, KPI data requirements and the absence of the Viewer edit action. The KPI evaluation-level browser case also passed after navigating through the approved profile tab.
 - Desktop sidebar and mobile account-drawer navigation passed, including focus recovery, Documents and Back. The desktop chart Tour shares its header row with Back and remains keyboard-dismissible. The complete 124-case run is still in progress against the unchanged protected build. Individual passing cases are recorded before its completion to preserve the restart point.
+
+### Step 1 / relational OKR and organization-filter regression checkpoint
+
+- Nine focused cases passed in the full run: all seven OKR workspace cases plus both organization-filter cases. They verify full read-only Viewer monitoring, Admin-only edits, revision-checked check-in persistence after reload, cycles and pillars, and process/KPI filtering against actual stored associations with Back restoring the filter state. Test setup uses separate synthetic identities and relational records.
