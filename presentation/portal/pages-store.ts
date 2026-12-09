@@ -1,17 +1,37 @@
-import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,Role}from'./types';
+import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,Role,PortalAuthorization}from'./types';
+import {createOkrPatch,decodePortalOkr,type PortalOkr} from './okr/portfolio-storage';
+import type {OkrPortfolio} from './okr/model';
 const config=window.__PORTAL_CONFIG__;
 const org=()=>{if(!config.organizationId)throw Error('سازمان مقصد پیکربندی نشده است.');return config.organizationId;};
 function fail(error:{code?:string;message?:string}|null){if(!error)return;if(error.code==='23503')throw Error('این رکورد وابستگی دارد یا مرجع انتخاب‌شده معتبر نیست.');if(error.code==='23505')throw Error('این کد یا تخصیص قبلاً ثبت شده است.');if(error.code==='23514')throw Error(error.message?.includes('cycle')?'انتخاب این والد باعث ایجاد چرخه می‌شود.':'اطلاعات با قواعد پایگاه داده سازگار نیست.');if(['42501','PGRST301','PGRST302'].includes(error.code??''))throw Error('اجازهٔ انجام این عملیات را ندارید. دوباره وارد شوید.');throw Error('ارتباط با پایگاه داده یا ثبت تغییرات انجام نشد. دوباره تلاش کنید.');}
 async function roleFor(userId:string):Promise<Role|null>{const{data,error}=await authClient!.from('portal_memberships').select('role').eq('organization_id',org()).eq('user_id',userId).abortSignal(AbortSignal.timeout(12000)).retry(false).maybeSingle();fail(error);return data?.role==='ADMIN'||data?.role==='VIEWER'||data?.role==='EMPLOYEE'?data.role:null;}
+export async function savePortalOkr(organizationId:string,previous:PortalOkr,next:OkrPortfolio):Promise<PortalOkr>{
+ if(!authClient)throw new AuthenticationRequired();
+ const {data,error}=await authClient.rpc('rassan_save_okr',{
+  p_org:organizationId,p_revision:previous.revision,p_patch:createOkrPatch(previous.portfolio,next),
+ }).abortSignal(AbortSignal.timeout(15000)).retry(false);
+ if(error?.code==='40001')throw Error('اطلاعات OKR تغییر کرده است. پیش از ذخیره صفحه را دوباره بار کنید.');
+ fail(error);
+ return decodePortalOkr(data);
+}
 export async function loadLivePages():Promise<Data>{const client=authClient;if(!client)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();
  if(!identity)throw new AuthenticationRequired();
  const role=await roleFor(identity.user.id);
  if(!role)throw new AuthenticationRequired('برای این حساب دسترسی فعال به سازمان ثبت نشده است.');
  const get=async<T,>(table:string,select='*'):Promise<T[]>=>{const{data,error}=await client.from(table).select(select).eq(table==='organizations'?'id':'organization_id',org()).abortSignal(AbortSignal.timeout(12000)).retry(false).returns<T[]>();fail(error);return data??[];};
  const[organizations,units,nodes,profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks]=await Promise.all([get<Data['organization']>('organizations','id,name,display_name,primary_color,logo_data_url'),get<NonNullable<Data['units']>[number]>('org_units'),get<NonNullable<Data['nodes']>[number]>('process_nodes'),get<NonNullable<Data['profiles']>[number]>('process_profiles'),get<NonNullable<Data['kpis']>[number]>('kpis'),get<NonNullable<Data['links']>[number]>('process_kpis'),get<NonNullable<Data['documents']>[number]>('documents'),get<NonNullable<Data['references']>[number]>('bpms_references'),get<NonNullable<Data['relations']>[number]>('process_relations'),get<NonNullable<Data['requirements']>[number]>('kpi_data_requirements'),get<NonNullable<Data['trainingVideos']>[number]>('process_training_videos'),get<Data['positions'][number]>('positions'),get<NonNullable<Data['kpiOrgLinks']>[number]>('kpi_org_links')]);
+ const [accessResult,okrResult]=await Promise.all([
+  client.rpc('rassan_access_context',{p_org:org()}).abortSignal(AbortSignal.timeout(12000)).retry(false),
+  client.rpc('rassan_okr_portfolio',{p_org:org()}).abortSignal(AbortSignal.timeout(12000)).retry(false),
+ ]);
+ fail(accessResult.error);
+ fail(okrResult.error);
+ if(!accessResult.data)throw new AuthenticationRequired('دسترسی به سازمان در این نشست معتبر نیست.');
+ const authorization=accessResult.data as PortalAuthorization;
+ const okr=decodePortalOkr(okrResult.data);
  if(!organizations.length)throw new AuthenticationRequired('دسترسی به سازمان در این نشست معتبر نیست.');
  const [persons,assignments]=await Promise.all([get<NonNullable<Data['persons']>[number]>('persons'),get<NonNullable<Data['assignments']>[number]>('assignments')]);
- return{organization:organizations[0],units:[...units].sort((a,b)=>a.sort_order-b.sort_order),nodes:[...nodes].sort((a,b)=>(a.code??'').localeCompare(b.code??'')),profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks,persons,assignments,user:{name:role==='ADMIN'?'مدیر سازمان':role==='VIEWER'?'مشاهده‌گر':'کاربر واردشده',email:identity.user.email??'',role},dataSource:'live'}as Data;
+ return{authorization,okr,organization:organizations[0],units:[...units].sort((a,b)=>a.sort_order-b.sort_order),nodes:[...nodes].sort((a,b)=>(a.code??'').localeCompare(b.code??'')),profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks,persons,assignments,user:{name:role==='ADMIN'?'مدیر سازمان':role==='VIEWER'?'مشاهده‌گر':'کاربر واردشده',email:identity.user.email??'',role},dataSource:'live'}as Data;
 }
 const fieldSets:Record<string,string[]>={'org-units':['name','code','parent_id'],positions:['title','org_unit_id','reports_to_position_id'],persons:['display_name','email','phone','extension','avatar_data_url'],assignments:['person_id','position_id'],organization:['name','display_name','primary_color','logo_data_url'],'training-videos':['process_id','title','external_url'],profiles:['objective','start_event','end_event','inputs','outputs','roles','expected_outcome','notes']};
 export async function mutatePages(path:string,method:string,value?:unknown){if(!authClient)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();if(!identity||await roleFor(identity.user.id)!=='ADMIN')throw Error('فقط مدیر تأییدشده اجازهٔ ثبت تغییرات دارد.');

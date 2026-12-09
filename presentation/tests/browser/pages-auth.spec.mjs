@@ -2,7 +2,7 @@ import {test, expect} from '@playwright/test';
 
 test.skip(!process.env.PAGES_BASE_PATH, 'Protected Rassan Pages build only');
 
-async function mockSession(page, role='ADMIN'){
+async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[],keyResults:[],checkins:[],pillars:[]}){
   const authId='20000000-0000-4000-8000-000000000001';
   const sessionId='30000000-0000-4000-8000-000000000001';
   const user={id:authId,email:'fixture@example.invalid',app_metadata:{},user_metadata:{}};
@@ -11,6 +11,7 @@ async function mockSession(page, role='ADMIN'){
   const token=encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:authId,session_id:sessionId,exp:expires})+'.test-signature';
   let authorized=Boolean(role);
   const dataRequests=[];
+  let revision='fixture-revision';
   await page.route('**/auth/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/token')){
@@ -40,6 +41,24 @@ async function mockSession(page, role='ADMIN'){
     }
 
     dataRequests.push(path);
+    if(path.endsWith('/rassan_access_context')){
+      await route.fulfill({json:{fullOkr:role!=='EMPLOYEE',powerBi:role!=='EMPLOYEE',orgCurrentObjectives:role!=='EMPLOYEE',departmentIds:['50000000-0000-4000-8000-000000000001']}});
+      return;
+    }
+    if(path.endsWith('/rassan_okr_portfolio')){
+      await route.fulfill({json:{revision,portfolio}});
+      return;
+    }
+    if(path.endsWith('/rassan_save_okr')){
+      expect(role).toBe('ADMIN');
+      const payload=route.request().postDataJSON();
+      expect(payload.p_revision).toBe(revision);
+      expect(payload.p_patch).toMatchObject({pillars:[{name:'محور آزمایشی',active:true}],checkins:[]});
+      portfolio.pillars.push(...payload.p_patch.pillars);
+      revision='fixture-next';
+      await route.fulfill({json:{revision,portfolio}});
+      return;
+    }
     if(path.endsWith('/organizations')){
       await route.fulfill({json:[{id:'10000000-0000-4000-8000-000000000000',display_name:'پرتال آزمایشی',name:'سازمان آزمایشی',primary_color:'#176b58',logo_data_url:null}]});
       return;
@@ -97,4 +116,43 @@ test('recovery links are gated until the account recovery service is configured'
   await page.goto('./#/login?mode=password');
   await expect(page.getByRole('heading',{name:'ورود به نما',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'ثبت رمز جدید',exact:true})).toHaveCount(0);
+});
+
+test('personal employee gets My Objectives without access to the full OKR workspace',async ({page})=>{
+  await mockSession(page,'EMPLOYEE',{
+    cycles:[{id:'cycle-fixture',title:'دوره آزمایشی',status:'ACTIVE',start_date:'2025-01-01',end_date:'2035-01-01'}],
+    objectives:[
+      {id:'objective-fixture',code:'SYN1',title:'هدف آزمایشی دپارتمان',description:'',cycle_id:'cycle-fixture',
+        parent_id:null,level:'DEPARTMENT',owner_unit_id:'50000000-0000-4000-8000-000000000001',pillar:'',confidence:'ON_TRACK'},
+      {id:'not-personal',code:'SYN2',title:'هدف آزمایشی دپارتمان دیگر',description:'',cycle_id:'cycle-fixture',
+        parent_id:null,level:'DEPARTMENT',owner_unit_id:'50000000-0000-4000-8000-000000000002',pillar:'',confidence:'ON_TRACK'},
+    ],
+    keyResults:[],checkins:[],pillars:[],
+  });
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/dashboard');
+  await expect(page.getByRole('heading',{name:'اهداف من',exact:true})).toBeVisible();
+  await expect(page.getByText('هدف آزمایشی دپارتمان',{exact:true})).toBeVisible();
+  await expect(page.getByText('هدف آزمایشی دپارتمان دیگر',{exact:true})).toHaveCount(0);
+  await page.goto('./#/okr');
+  await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
+});
+
+
+test('Admin persists an OKR change through the revision-checked API and sees it after reload',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.goto('./#/okr');
+  await page.getByText('مدیریت محورهای استراتژیک',{exact:true}).click();
+  await page.getByLabel('نام محور جدید',{exact:true}).fill('محور آزمایشی');
+  await page.getByRole('button',{name:'افزودن محور',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('محور استراتژیک اضافه شد');
+  expect(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith('nama-okr-workspace-v1:')))).toBe(false);
+  await page.reload();
+  await page.getByText('مدیریت محورهای استراتژیک',{exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:'فعال بودن محور محور آزمایشی'})).toBeChecked();
 });
