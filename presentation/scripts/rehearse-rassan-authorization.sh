@@ -74,6 +74,10 @@ sql < supabase/migrations/20261209114156_rassan_verified_account_enrollment.sql
 sql < tests/rassan-verified-account-enrollment.sql
 printf '%s\n' 'Rassan verified enrollment and administrator identity assertions passed.'
 
+sql < supabase/migrations/20261209114224_rassan_recovery_identity.sql
+sql < tests/rassan-recovery-identity.sql
+printf '%s\n' 'Rassan recovery identity, alias isolation and delivery limit assertions passed.'
+
 if [[ "${1:-}" == "--restore" ]]; then
   umask 077
   restore_files="$(mktemp -d)"
