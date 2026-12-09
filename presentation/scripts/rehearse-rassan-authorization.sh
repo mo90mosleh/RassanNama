@@ -137,7 +137,7 @@ DECLARE
   org constant uuid := '10000000-0000-4000-8000-000000000000';
   affected integer;
 BEGIN
-  IF portal_auth.member_role(org) IS DISTINCT FROM 'VIEWER'
+  IF public.rassan_session_scope(org)->>'role' IS DISTINCT FROM 'VIEWER' OR portal_auth.member_role(org) IS DISTINCT FROM 'VIEWER'
     OR jsonb_array_length(public.rassan_okr_portfolio(org)->'portfolio'->'checkins')<>1
     OR (SELECT count(*) FROM public.rassan_kpi_series(org))<>2
   THEN RAISE EXCEPTION 'Restored Viewer scope, KPI revisions or OKR history differs'; END IF;

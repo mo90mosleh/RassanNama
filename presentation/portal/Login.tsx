@@ -1,3 +1,6 @@
+import rassanLogo from './assets/rassan-en.png';
+import namaLogo from './assets/nama-wordmark.png';
+import './login.css';
 import {version} from '../package.json';
 import {useState, type FormEvent} from 'react';
 import {authClient, signIn} from './auth';
@@ -25,7 +28,7 @@ export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:st
     }
   }
 
-  return <>
+  return <div className="login-page" dir="rtl"><div className="login-brands" aria-label="نما برای راسان"><img src={namaLogo} alt="نما"/><span aria-hidden="true"/><img src={rassanLogo} alt="راسان"/></div>
     <Heading title="ورود به نما" description="برای دسترسی به اطلاعات سازمان وارد شوید."/>
     <section className="panel settings-panel" data-tour="portal-login">
       <form onSubmit={submit}>
@@ -38,5 +41,5 @@ export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:st
       {config.passwordRecoveryEnabled&&<Link className="text-button" to="/account/recovery">فراموشی رمز عبور</Link>}
       <small dir="ltr">v{version}</small>
     </section>
-  </>;
+  </div>;
 }

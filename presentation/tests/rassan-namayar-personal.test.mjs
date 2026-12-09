@@ -40,7 +40,7 @@ test('personal Namayar answers include all assigned positions while separating d
   assert.doesNotMatch(processes.paragraphs.join(' '),/فقط قابل مشاهده/);
   const indices=answerPersonalTopic(employee,'indicators').paragraphs.join(' ');
   assert.match(indices,/اندازه‌گیری ثبت نشده است/);
-  assert.match(indices,/هدف: ۰/);
+  assert.match(indices,/هدف مرجع: ۰/);
   assert.doesNotMatch(indices,/بدون مسئولیت/);
 });
 
@@ -67,4 +67,28 @@ test('Namayar offers a direct Namasaz link only to the verified administrator',(
   const admin=answerPersonalTopic({...employee,user:{role:'ADMIN'}},topic);
   assert.deepEqual(admin.links,[{href:'/namasaz',label:'نماساز'}]);
   assert.match(admin.paragraphs.join(' '),/پیش‌نمایش/);
+});
+
+test('department KPIs follow assigned units, zero is real, and current targets use the workspace calculation',()=>{
+ const data=structuredClone(employee);data.kpis.push({id:'kd',name:'شاخص واحد نخست',target_value:null,unit:'عدد'},{id:'other',name:'شاخص فقط قابل مشاهده',target_value:99});
+ data.kpiOrgLinks.push({kpi_id:'kd',org_unit_id:'a'},{kpi_id:'other',org_unit_id:'unassigned'});
+ data.kpiMeasurements=[{measurement_id:'m',kpi_id:'kd',period_start:'2025-03-01',period_end:'2025-03-31',actual_value:0,note:null,created_at:'2025-04-01T12:00:00Z'}];
+ data.okr.portfolio.keyResults.push({id:'kr-dept',objectiveId:'o1',title:'نتیجه',baseline:0,current:0,target:5,weight:1,unit:'عدد',kpiId:'kd'});
+ const answer=answerPersonalTopic(data,'departmentIndicators',new Date('2025-04-01T12:00:00Z')).paragraphs.join(' ');
+ assert.match(answer,/آخرین مقدار: ۰/);assert.match(answer,/هدف دورهٔ جاری: ۵/);assert.doesNotMatch(answer,/فقط قابل مشاهده/);
+ assert.equal(personalTopic('شاخص های واحدم چیه؟'),'departmentIndicators');assert.equal(personalTopic('هدفشون چنده؟','departmentIndicators'),'departmentIndicators');
+});
+test('RACI duties and DOA authorities include only assigned positions and permitted process records',()=>{
+ const data=structuredClone(employee);data.governanceRows={raci:[{id:'r',process_id:'own1',role_label_or_position_id:'p1',activity_label:'بررسی درخواست',raci_type:'A'}],doa:[{id:'d',process_id:'own2',role_label_or_position_id:'p2',decision_subject:'تأیید هزینه',authority_type:'تأیید نهایی',limit_or_condition:'تا سقف مصوب'},{id:'hidden',process_id:'not-visible',role_label_or_position_id:'p2',decision_subject:'نباید فاش شود'}]};
+ assert.match(answerPersonalTopic(data,'responsibilities').paragraphs.join(' '),/بررسی درخواست.*پاسخ‌گو/);
+ const authority=answerPersonalTopic(data,'authorities').paragraphs.join(' ');assert.match(authority,/تأیید هزینه.*سقف مصوب/);assert.doesNotMatch(authority,/نباید فاش شود/);
+ assert.equal(personalTopic('چه اختیاری دارم؟'),'authorities');
+});
+
+test('specific Persian personal questions take precedence over generic identity fragments',()=>{
+ assert.equal(personalTopic('شاخص های دپارتمان من چیست؟'),'departmentIndicators');
+ assert.equal(personalTopic('نقش من در ماتریس چیست؟'),'responsibilities');
+ assert.equal(personalTopic('اختیاراتم چیست؟'),'authorities');
+ assert.equal(personalTopic('من کیم؟'),'identity');
+ assert.equal(personalTopic('هدفشون چیه؟','indicators'),'indicators');
 });

@@ -44,8 +44,10 @@ export function availablePowerBiReports(data:Data) {
   return read(storageKey(data)).reports;
 }
 
-export function latestKpiValue(data: Data, id: string) {
+export function latestKpiObservation(data: Data, id: string) {
   const latest = monitoringForData(data).measurements.filter(row => row.kpiId === id)
     .sort((a, b) => b.date.localeCompare(a.date))[0];
-  return latest && current(latest);
+  return latest && {...current(latest),date:latest.date,start:latest.start};
 }
+
+export function latestKpiValue(data:Data,id:string){return latestKpiObservation(data,id);}
