@@ -245,6 +245,13 @@ test('personal employee gets My Objectives without access to the full OKR worksp
   await expect(page.getByRole('heading',{name:'اهداف من',exact:true})).toBeVisible();
   await expect(page.getByText('هدف آزمایشی دپارتمان',{exact:true})).toBeVisible();
   await expect(page.getByText('هدف آزمایشی دپارتمان دیگر',{exact:true})).toHaveCount(0);
+  const search=page.getByRole('searchbox',{name:'جست‌وجو در نما'});
+  const results=page.getByLabel('نتایج جست‌وجو');
+  await search.fill('Power BI');
+  await expect(results.getByText('نتیجه‌ای پیدا نشد.')).toBeVisible();
+  await search.fill('هدف آزمایشی دپارتمان');
+  await expect(results.getByText('نتیجه‌ای پیدا نشد.')).toBeVisible();
+  await expect(page.getByRole('region',{name:'آشنایی با بخش‌های نما'}).getByRole('button',{name:'OKR',exact:true})).toHaveCount(0);
   await page.goto('./#/okr');
   await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
 });
@@ -270,6 +277,9 @@ test('Viewer quick links use trusted account storage and only currently authoriz
   await expect(page.locator('.app')).toBeVisible();
   await page.goto('./#/dashboard');
   const links=page.getByRole('region',{name:'لینک‌های سریع'});
+  await page.getByRole('searchbox',{name:'جست‌وجو در نما'}).fill('هدف قابل مشاهده');
+  await expect(page.getByLabel('نتایج جست‌وجو').getByRole('link',{name:/هدف قابل مشاهده/})).toHaveAttribute('href',/#\/okr\/objective-fixture$/);
+  await page.getByRole('searchbox',{name:'جست‌وجو در نما'}).press('Escape');
   await expect(links.getByText('هنوز لینک سریعی اضافه نکرده‌اید.')).toBeVisible();
   await expect(links.getByText(/عنوان محرمانه قبلی|نشانی نامعتبر|لینک حساب دیگر|لینک قدیمی/)).toHaveCount(0);
   await links.getByRole('button',{name:'افزودن لینک'}).click();

@@ -1,4 +1,5 @@
 import {portfolioIsValid, withoutProcessLinks, type OkrPortfolio} from './model';
+import type {Data} from '../types';
 
 export function loadPortfolio(orgId: string, _orgName: string, canEdit: boolean): OkrPortfolio {
   try {
@@ -9,6 +10,11 @@ export function loadPortfolio(orgId: string, _orgName: string, canEdit: boolean)
     }
   } catch {}
   return {cycles: [], objectives: [], keyResults: [], checkins: []};
+}
+
+export function fullWorkspaceObjectives(data:Data){
+  if(data.authorization)return data.authorization.fullOkr?data.okr?.portfolio.objectives??[]:[];
+  return loadPortfolio(data.organization.id,data.organization.name,data.user.role==='ADMIN').objectives;
 }
 
 type StoredCycle = {id:string;title:string;status:OkrPortfolio['cycles'][number]['status'];start_date:string;end_date:string};

@@ -1,7 +1,7 @@
 import {useState, type FormEvent} from 'react';
 import {Link2, ChartNoAxesCombined, ClipboardList, Plus, Target, Search, Trash2} from 'lucide-react';
 import {availablePowerBiReports} from './kpi-monitoring-storage';
-import {loadPortfolio} from './okr/portfolio-storage';
+import {fullWorkspaceObjectives} from './okr/portfolio-storage';
 import {PowerBiIcon} from './PowerBiReports';
 import type {Data} from './types';
 import {normalizeSearch} from './architecture-navigation';
@@ -41,9 +41,7 @@ function loadShortcuts(key: string, defaults: Shortcut[]): Shortcut[] {
 }
 
 export function QuickLinks({data}: {data: Data}) {
-  const objectives = data.authorization
-    ? (data.authorization.fullOkr ? data.okr?.portfolio.objectives ?? [] : [])
-    : loadPortfolio(data.organization.id, data.organization.name, data.user.role === 'ADMIN').objectives;
+  const objectives = fullWorkspaceObjectives(data);
   const destinations: Record<Kind, Destination[]> = {
     url: [],
     process: data.nodes.filter(node => node.kind === 'PROCESS'),

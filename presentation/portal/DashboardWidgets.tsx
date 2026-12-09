@@ -9,7 +9,7 @@ import {Search,History,ChartNoAxesCombined,Target,Pause,Play,UserRound,Briefcase
 import {ProcessIcon} from './ProcessIcon';
 import {normalizeSearch} from './architecture-navigation';
 import {availablePowerBiReports} from './kpi-monitoring-storage';
-import {loadPortfolio} from './okr/portfolio-storage';
+import {fullWorkspaceObjectives} from './okr/portfolio-storage';
 import type {Data} from './types';
 import {Link} from './ui';
 
@@ -41,15 +41,17 @@ function chartPath(kind:string,id:string) {
  return '/organization/chart?'+new URLSearchParams({kind,node:id});
 }
 function destinations(data:Data) {
- const goals=loadPortfolio(data.organization.id,data.organization.name,data.user.role==='ADMIN').objectives;
+ const goals=fullWorkspaceObjectives(data);
+ const fullOkr=data.authorization?.fullOkr??true;
+ const powerBi=data.authorization?.powerBi??true;
  return [
-  ...modules.map(({path,name})=>({path,name,type:'بخش'})),
+  ...modules.filter(module=>module.path!=='/okr'||fullOkr).map(({path,name})=>({path,name,type:'بخش'})),
   {path:'/process-map',name:'نقشه فرآیندها',type:'بخش'},
   {path:'/process-governance/apqc',name:'طبقه‌بندی APQC',type:'بخش'},
   {path:'/kpis?tab=profiles',name:'شناسنامهٔ شاخص‌ها',type:'بخش'},
-  {path:'/kpis?tab=power-bi',name:'داشبوردهای Power BI',type:'بخش'},
-  {path:'/okr?tab=goals',name:'اهداف و نتایج کلیدی',type:'بخش'},
-  {path:'/okr?tab=monitor',name:'پایش و عملکرد',type:'بخش'},
+  ...(powerBi?[{path:'/kpis?tab=power-bi',name:'داشبوردهای Power BI',type:'بخش'}]:[]),
+  ...(fullOkr?[{path:'/okr?tab=goals',name:'اهداف و نتایج کلیدی',type:'بخش'},
+    {path:'/okr?tab=monitor',name:'پایش و عملکرد',type:'بخش'}]:[]),
   {path:'/processes',name:'شناسنامه فرآیندها',type:'بخش'},
   {path:'/documents',name:'مستندات',type:'بخش'},
   ...data.persons.map(person=>({path:chartPath('person',person.id),name:person.display_name,type:'شخص'})),
@@ -61,16 +63,20 @@ function destinations(data:Data) {
   ...availablePowerBiReports(data).map(report=>({path:'/kpis/power-bi/'+report.id,name:report.name,type:'Power BI'})),
  ];
 }
-const historyKey=(data:Data)=>'nama-recent-v1:'+JSON.stringify([data.organization.id,data.user.email.toLowerCase()]);
-function recent(data:Data):string[]{
+const historyKey=(data:Data)=>data.authorization
+  ? (data.user.id?'rassan-recent-v2:'+JSON.stringify([data.organization.id,data.user.id]):null)
+  : 'nama-recent-v1:'+JSON.stringify([data.organization.id,data.user.email.toLowerCase()]);
+function recent(key:string|null):string[]{
+ if(!key)return [];
  try {
-  const saved:unknown=JSON.parse(localStorage.getItem(historyKey(data))??'[]');
+  const saved:unknown=JSON.parse(localStorage.getItem(key)??'[]');
   return Array.isArray(saved)?saved.filter((path):path is string=>typeof path==='string'&&!mainPaths.has(path)).slice(0,10):[];
  }catch{return [];}
 }
 export function rememberVisit(data:Data,path:string){
- if(mainPaths.has(path)||!destinations(data).some(item=>item.path===path))return;
- try{localStorage.setItem(historyKey(data),JSON.stringify([path,...recent(data).filter(item=>item!==path)].slice(0,10)));}catch{}
+ const key=historyKey(data);
+ if(!key||mainPaths.has(path)||!destinations(data).some(item=>item.path===path))return;
+ try{localStorage.setItem(key,JSON.stringify([path,...recent(key).filter(item=>item!==path)].slice(0,10)));}catch{}
 }
 
 export function DashboardSearch({data}:{data:Data}){
@@ -95,14 +101,16 @@ export function DashboardSearch({data}:{data:Data}){
 export function DashboardWidgets({data}:{data:Data}){
  const [index,setIndex]=useState(0);
  const [playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const visibleModules=modules.filter(module=>module.path!=='/okr'||(data.authorization?.fullOkr??true));
+ const slideIndex=index%visibleModules.length;
  useEffect(()=>{
   if(!playing)return;
-  const timer=window.setInterval(()=>setIndex(value=>(value+1)%modules.length),8000);
+  const timer=window.setInterval(()=>setIndex(value=>(value+1)%visibleModules.length),8000);
   return ()=>window.clearInterval(timer);
- },[playing,index]);
- const active=modules[index];
+ },[playing,index,visibleModules.length]);
+ const active=visibleModules[slideIndex];
  const byPath=new Map(destinations(data).map(item=>[item.path,item]));
- const visits=recent(data).flatMap(path=>{const item=byPath.get(path);return item?[item]:[];});
+ const visits=recent(historyKey(data)).flatMap(path=>{const item=byPath.get(path);return item?[item]:[];});
  return <div className="dashboard-widgets">
   <section className="panel dashboard-tour" aria-label="آشنایی با بخش‌های نما">
    <div className="dashboard-slide" data-slide={index} key={active.path}>
@@ -110,7 +118,7 @@ export function DashboardWidgets({data}:{data:Data}){
     <img className="dashboard-slide-art" src={active.art} width={560} height={560} alt=""/>
    </div>
    <footer className="dashboard-slide-footer">
-   <div className="dashboard-slide-controls">{modules.map((item,i)=><button type="button" key={item.path} aria-label={item.name} aria-pressed={i===index} onClick={()=>setIndex(i)}/>)}
+   <div className="dashboard-slide-controls">{visibleModules.map((item,i)=><button type="button" key={item.path} aria-label={item.name} aria-pressed={i===slideIndex} onClick={()=>setIndex(i)}/>)}
     <button type="button" className="icon-button" aria-label={playing?'توقف اسلایدر':'پخش اسلایدر'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div><Link className="dashboard-view-link" to={active.path} ariaLabel={'مشاهده '+active.name}>مشاهده<ArrowLeft size={15}/></Link></footer>
   </section>
   <section className="panel dashboard-recent"><h2><History size={18}/>آخرین بازدیدها</h2>
