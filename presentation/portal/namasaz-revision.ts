@@ -9,3 +9,7 @@ export function revisionField(command:string,fields:WizardField[]){
 export function validateWizardDraft(fields:WizardField[],draft:Record<string,string|null>){
  for(const field of fields){const value=draft[field.name]?.trim()??'';if((!field.optional&&!value)||(value&&field.options&&!field.options.some(option=>option.value===value)))throw Error('مقدار معتبر «'+field.label+'» را مشخص کنید.');}
 }
+export function assertHierarchy(rows:{id:string;parent_id?:string|null;reports_to_position_id?:string|null}[],id:string,parent:string|null,key:'parent_id'|'reports_to_position_id'){
+ const seen=new Set([id]);let next=parent;
+ while(next){if(seen.has(next))throw Error('این انتخاب در ساختار سازمانی یا معماری چرخه ایجاد می‌کند.');seen.add(next);next=rows.find(row=>row.id===next)?.[key]??null;}
+}

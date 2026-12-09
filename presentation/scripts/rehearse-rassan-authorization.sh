@@ -83,6 +83,22 @@ sql < supabase/migrations/20261209114411_rassan_namasaz_kpi_create.sql
 sql < tests/rassan-namasaz-kpi-create.sql
 printf '%s\n' 'Rassan Namasaz KPI ownership, authorization and replay assertions passed.'
 
+sql < supabase/migrations/20261209200153_rassan_namasaz_performance_receipts.sql
+sql < tests/rassan-namasaz-performance.sql
+printf '%s\n' 'Namasaz performance receipts, authorized inverse, conflicts and history protection passed.'
+sql < supabase/rollbacks/20261209200153_rassan_namasaz_performance_receipts.sql
+sql < supabase/migrations/20261209200153_rassan_namasaz_performance_receipts.sql
+sql < tests/rassan-namasaz-performance.sql
+printf '%s\n' 'Additive Namasaz migration down/up preserved the original schema and records.'
+
+sql < supabase/migrations/20261209201458_rassan_hierarchy_integrity.sql
+sql < tests/rassan-hierarchy-integrity.sql
+sql < supabase/migrations/20261209201458_rassan_hierarchy_integrity.sql
+sql < supabase/migrations/20261209202238_rassan_session_revalidation.sql
+sql < tests/rassan-session-revalidation.sql
+
+printf '%s\n' 'Organization, position and process ancestry cycles rejected without changing existing IDs.'
+
 if [[ "${1:-}" == "--restore" ]]; then
   umask 077
   restore_files="$(mktemp -d)"

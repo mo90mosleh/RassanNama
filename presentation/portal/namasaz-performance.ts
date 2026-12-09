@@ -1,5 +1,6 @@
-import {authClient,AuthenticationRequired} from './auth';
-import {savePortalKpiCard,savePortalKpiProfile,savePortalOkr} from './pages-store';
+import {capturePerformance} from './namasaz-performance-store';
+import {createOkrPatch} from './okr/portfolio-storage';
+
 import {strategicPillars,withKeyResult,withObjective} from './okr/model';
 import type {ChartKind} from './kpi-monitoring-storage';
 import type {Fields,WizardOperation} from './namasaz-records';
@@ -28,6 +29,7 @@ export function performanceOperations(data:Data):{title:string;operations:Wizard
   const organization=data.organization.id;
   const units=data.units.map(unit=>({value:unit.id,label:unit.name}));
   const positions=data.positions.map(position=>({value:position.id,label:position.title}));
+  const ownershipFields=[{name:'owner_link',label:'ارتباط سازمانی برای ویرایش',optional:true,options:(data.kpiOrgLinks??[]).filter(l=>l.id).map(l=>({value:l.id!,label:(data.kpis.find(k=>k.id===l.kpi_id)?.name??'شاخص')+' · '+(l.org_unit_id?data.units.find(u=>u.id===l.org_unit_id)?.name:data.positions.find(p=>p.id===l.position_id)?.title)}))},{name:'ownerUnit',label:'دپارتمان مرتبط',optional:true,options:units},{name:'ownerPosition',label:'سمت مرتبط',optional:true,options:positions}];
   const indicators=data.kpis.map(kpi=>({value:kpi.id,label:kpi.name}));
   const okr=data.okr;
   const actions:WizardOperation[]=!okr?[]:[
@@ -40,7 +42,7 @@ export function performanceOperations(data:Data):{title:string;operations:Wizard
         const next=withObjective(okr.portfolio,{id,code:'O-'+id.slice(0,8),title:values.title!,description:values.description??'',
           cycleId:values.cycle!,parentId:values.parent,level:values.unit?'DEPARTMENT':'COMPANY',ownerUnitId:values.unit,
           pillar:values.pillar!,confidence:'ON_TRACK'});
-        return async()=>{await savePortalOkr(organization,okr,next);return '/okr/'+id;};
+        return ()=>capturePerformance(organization,'objective',{id,revision:okr.revision,patch:createOkrPatch(okr.portfolio,next)},'/okr/'+id);
       }},
     {title:'تعریف نتیجهٔ کلیدی',fields:[{name:'objective',label:'هدف',options:okr.portfolio.objectives.map(goal=>({value:goal.id,label:goal.title}))},
       {name:'title',label:'عنوان نتیجهٔ کلیدی'},{name:'baseline',label:'مقدار پایه'},{name:'target',label:'مقدار هدف'},
@@ -49,9 +51,10 @@ export function performanceOperations(data:Data):{title:string;operations:Wizard
         const objective=okr.portfolio.objectives.find(goal=>goal.id===values.objective);
         if(!objective||!okr.portfolio.cycles.some(cycle=>cycle.id===objective.cycleId&&cycle.status!=='CLOSED'))
           throw Error('برای ثبت نتیجه، هدفی در دورهٔ باز انتخاب کنید.');
-        const next=withKeyResult(okr.portfolio,{id:crypto.randomUUID(),objectiveId:objective.id,title:values.title!,
+        const id=crypto.randomUUID();
+        const next=withKeyResult(okr.portfolio,{id,objectiveId:objective.id,title:values.title!,
           baseline,target,current:baseline,unit:values.unit!,kpiId:values.kpi,weight:1});
-        return async()=>{await savePortalOkr(organization,okr,next);return '/okr/'+objective.id;};
+        return ()=>capturePerformance(organization,'key_result',{id,revision:okr.revision,patch:createOkrPatch(okr.portfolio,next)},'/okr/'+objective.id);
       }},
   ];
   return [{title:'شاخص‌ها',operations:[
@@ -60,29 +63,25 @@ export function performanceOperations(data:Data):{title:string;operations:Wizard
         if(Boolean(values.ownerUnit)===Boolean(values.ownerPosition))throw Error('یک دپارتمان یا یک سمت مرتبط انتخاب کنید.');
         const id=crypto.randomUUID();
         const payload=profile(values);
-        return async()=>{
-          if(!authClient)throw new AuthenticationRequired();
-          const {data,error}=await authClient.rpc('rassan_create_namasaz_kpi',{p_org:organization,p_id:id,p_profile:payload,
-            p_unit:values.ownerUnit,p_position:values.ownerPosition}).abortSignal(AbortSignal.timeout(12000)).retry(false);
-          if(error||data!==id)throw Error('ثبت شاخص و محدودهٔ آن انجام نشد. کد و محدودهٔ انتخاب‌شده را بررسی کنید.');
-          return '/kpis/'+id;
-        };
+        return ()=>capturePerformance(organization,'kpi_create',{id,profile:payload,unit:values.ownerUnit,position:values.ownerPosition},'/kpis/'+id);
       }},
-    {title:'ویرایش شناسنامهٔ شاخص',fields:[{name:'record',label:'شاخص',options:indicators},...profileFields],
-      defaults:id=>Object.fromEntries(profileFields.map(({name})=>{
+    {title:'ویرایش شناسنامهٔ شاخص',fields:[{name:'record',label:'شاخص',options:indicators},...profileFields,...ownershipFields],
+      defaults:id=>({...Object.fromEntries(profileFields.map(({name})=>{
         const kpi=data.kpis.find(item=>item.id===id);
         const current=kpi?.[name as keyof typeof kpi];
         return [name,typeof current==='string'?current:null];
-      })),prepare:values=>{
+      })),owner_link:(data.kpiOrgLinks??[]).find(l=>l.kpi_id===id)?.id??null,ownerUnit:(data.kpiOrgLinks??[]).find(l=>l.kpi_id===id)?.org_unit_id??null,ownerPosition:(data.kpiOrgLinks??[]).find(l=>l.kpi_id===id)?.position_id??null}),prepare:values=>{
         const before=data.kpis.find(kpi=>kpi.id===values.record);
         if(!before)throw Error('شاخص پیدا نشد.');
+        if(Boolean(values.ownerUnit)===Boolean(values.ownerPosition))throw Error('یک دپارتمان یا یک سمت مرتبط انتخاب کنید.');
+        if(values.owner_link&&!(data.kpiOrgLinks??[]).some(l=>l.id===values.owner_link&&l.kpi_id===before.id))throw Error('ارتباط انتخاب‌شده متعلق به این شاخص نیست.');
         const payload=profile(values);
-        return async()=>{await savePortalKpiProfile(organization,before,{...payload,target_value:before.target_value});return '/kpis/'+before.id;};
+        return ()=>capturePerformance(organization,'kpi_edit',{id:before.id,expected_at:before.updated_at,profile:{...payload,target_value:before.target_value},owner_link:values.owner_link,unit:values.ownerUnit,position:values.ownerPosition,expected_links:(data.kpiOrgLinks??[]).filter(l=>l.kpi_id===before.id).sort((a,b)=>(a.id??'').localeCompare(b.id??''))},'/kpis/'+before.id);
       }},
     {title:'ساخت کارت نمودار',fields:[{name:'indicator',label:'شاخص',options:indicators},{name:'chart',label:'نوع نمودار',options:charts}],
       prepare:values=>{
         const card={id:crypto.randomUUID(),kpiId:values.indicator!,kind:values.chart as ChartKind};
-        return async()=>{await savePortalKpiCard(organization,card);return '/kpis';};
+        return ()=>capturePerformance(organization,'card',{id:card.id,card},'/kpis');
       }},
   ]},{title:'اهداف و نتایج کلیدی',operations:actions}];
 }

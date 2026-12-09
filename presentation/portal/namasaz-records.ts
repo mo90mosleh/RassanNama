@@ -1,3 +1,4 @@
+import{assertHierarchy}from'./namasaz-revision';
 import {authClient,verifiedSession,AuthenticationRequired} from './auth';
 import type {Data} from './types';
 
@@ -65,9 +66,9 @@ export function namasazOperations(data:Data):{title:string;operations:WizardOper
   const positions=data.positions.map(position=>option(position.id,position.title));
   const processFields=[field('name','نام فرآیند'),field('code','کد فرآیند'),select('parent_id','گروه در معماری فرآیندها',groupOptions),
     select('owner_org_unit_id','دپارتمان مالک',units),field('summary','شرح فرآیند',true,true)];
-  const profileFields=[field('objective','هدف'),field('start_event','رویداد آغاز'),field('end_event','رویداد پایان'),
-    field('inputs','ورودی‌ها',true),field('outputs','خروجی‌ها',true),field('roles','سمت‌های درگیر',true),
-    field('expected_outcome','نتیجهٔ مورد انتظار',true),field('notes','یادداشت',true,true)];
+  const profileFields=[field('objective','هدف',false,true),field('start_event','رویداد آغاز',false,true),field('end_event','رویداد پایان',false,true),
+    field('inputs','ورودی‌ها',true,true),field('outputs','خروجی‌ها',true,true),field('roles','سمت‌های درگیر',true,true),
+    field('expected_outcome','نتیجهٔ مورد انتظار',true,true),field('notes','یادداشت',true,true)];
   const groupFields=[field('name','نام گروه'),field('code','کد گروه',true),select('parent_id','گروه بالادست',groupOptions,true),
     field('summary','شرح گروه',true,true)];
   const positionFields=[field('title','عنوان سمت'),select('org_unit_id','دپارتمان',units),
@@ -78,7 +79,7 @@ export function namasazOperations(data:Data):{title:string;operations:WizardOper
     const patch=pick(processFields,values);
     if(data.nodes.some(node=>node.id!==before?.id&&patch.code?.toLowerCase()===node.code?.toLowerCase()))
       throw Error('این کد قبلاً ثبت شده است.');
-    const id=before?.id??crypto.randomUUID();
+    const id=before?.id??crypto.randomUUID();assertHierarchy(data.nodes,id,patch.parent_id,'parent_id');
     return async()=>{
       const saved=await saveRow(organization,'process_nodes',{...patch,updated_at:new Date().toISOString(),...(before?{}:{id,kind:'PROCESS'})},
         before?{id,kind:'PROCESS',...pick(processFields,before)}:undefined);
@@ -111,7 +112,8 @@ export function namasazOperations(data:Data):{title:string;operations:WizardOper
       defaults:id=>pick(groupFields,groups.find(group=>group.id===id)??{}),prepare:values=>{
         const before=groups.find(group=>group.id===values.record);
         if(!before)throw Error('گروه پیدا نشد.');
-        const patch=pick(groupFields,values);
+        const patch=pick(groupFields,values);assertHierarchy(data.nodes,before.id,patch.parent_id,'parent_id');
+        if(patch.code&&data.nodes.some(n=>n.id!==before.id&&n.code?.toLowerCase()===patch.code?.toLowerCase()))throw Error('این کد قبلاً ثبت شده است.');
         return async()=>{
           const saved=await saveRow(organization,'process_nodes',{...patch,updated_at:new Date().toISOString()},
             {id:before.id,kind:'GROUP',...pick(groupFields,before)});
@@ -120,18 +122,18 @@ export function namasazOperations(data:Data):{title:string;operations:WizardOper
       }},
   ]},{title:'چارت سازمانی',operations:[
     {title:'تعریف سمت',fields:positionFields,prepare:values=>{
-      const fields={id:crypto.randomUUID(),...pick(positionFields,values)};
+      const fields:Fields&{id:string}={id:crypto.randomUUID(),...pick(positionFields,values)};assertHierarchy(data.positions,fields.id,fields.reports_to_position_id,'reports_to_position_id');
       return async()=>{const saved=await saveRow(organization,'positions',fields);return {href:chartPath,undo:saved.undo};};
     }},
     {title:'ویرایش سمت و جایگاه آن',fields:[select('record','سمت',positions),...positionFields],
       defaults:id=>pick(positionFields,data.positions.find(position=>position.id===id)??{}),prepare:values=>{
         const before=data.positions.find(position=>position.id===values.record);
         if(!before)throw Error('سمت پیدا نشد.');
-        const fields=pick(positionFields,values);
+        const fields=pick(positionFields,values);assertHierarchy(data.positions,before.id,fields.reports_to_position_id,'reports_to_position_id');
         return async()=>{const saved=await saveRow(organization,'positions',fields,{id:before.id,...pick(positionFields,before)});return {href:chartPath,undo:saved.undo};};
       }},
     {title:'تعریف دپارتمان',fields:unitFields,prepare:values=>{
-      const fields={id:crypto.randomUUID(),...pick(unitFields,values)};
+      const fields:Fields&{id:string}={id:crypto.randomUUID(),...pick(unitFields,values)};assertHierarchy(data.units,fields.id,fields.parent_id,'parent_id');
       return async()=>{const saved=await saveRow(organization,'org_units',fields);return {href:chartPath,undo:saved.undo};};
     }},
   ]}];
