@@ -1,14 +1,59 @@
-import{test,expect}from'@playwright/test';import{readFile}from'node:fs/promises';
-const path=process.env.RASSAN_TEST_PAYLOAD;test.skip(!path,'Private package supplied explicitly for isolated testing only');
-let d;
-if(path){const p=JSON.parse(await readFile(path,'utf8'));const rows=t=>p.items.filter(i=>i.table===t).map(i=>i.values);d={organization:{id:p.organization_id,name:'شیرآلات راسان',display_name:'نما',primary_color:'#bd2739',logo_data_url:null},units:rows('org_units'),nodes:rows('process_nodes'),profiles:rows('process_profiles'),kpis:rows('kpis'),links:rows('process_kpis'),documents:rows('documents'),references:rows('bpms_references'),relations:rows('process_relations'),requirements:rows('kpi_data_requirements'),positions:[],persons:[],assignments:[],user:{name:'بازبین ارائه',email:'',role:'VIEWER'}};}
-test('44 imported process review: source, draft, docs, owner filter, KPI requirements',async({page})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('http://127.0.0.1:4176/api/data',r=>r.fulfill({json:d}));
- await page.goto('http://127.0.0.1:4176/dashboard');await expect(page.locator('.stat').filter({hasText:'فرآیندها'}).locator('strong')).toHaveText('۴۴');await expect(page.locator('.stat').filter({hasText:'مستندات'}).locator('strong')).toHaveText('۹۰');
- for(const[code,name,owner]of [['RAS-U013','انتقال اسناد نماینده','مالی'],['RAS-U027','فروش (تهران)','فروش تهران'],['RAS-U038','درخواست کارت پاداش','خدمات پس از فروش']]){
-  await page.goto('http://127.0.0.1:4176/processes');await page.getByLabel('جست‌وجو در فرآیندها').fill(code);await page.getByRole('link',{name,exact:true}).click();await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();await expect(page.locator('.facts')).toContainText(owner);await expect(page.locator('.draft-note')).toContainText('پیش‌نویس');await page.locator('details[data-section=steps] > summary').click();await expect(page.locator('.linear-step').first()).toBeVisible();await page.locator('details[data-section=documents] > summary').click();const process=d.nodes.find(n=>n.code===code),doc=d.documents.find(x=>x.process_id===process.id&&x.doc_type==='BPMN2_PDF');await expect(page.locator('.document-list a[href="'+doc.external_url+'"]')).toContainText('باز کردن سند');await expect(page.getByText('ویرایش شناسنامه',{exact:true})).toHaveCount(0);
- }
- await page.goto('http://127.0.0.1:4176/processes');await page.getByLabel('فیلتر دپارتمان',{exact:true}).selectOption(d.units.find(u=>u.name==='مالی').id);await expect(page.locator('tbody tr')).toHaveCount(5);
- await page.goto('http://127.0.0.1:4176/kpis/'+d.kpis[0].id);await expect(page.locator('.requirement')).toHaveCount(3);await expect(page.locator('main')).toContainText('تعیین نشده');
- await page.goto('http://127.0.0.1:4176/documents');await expect(page.locator('.document-list article')).toHaveCount(90);expect(errors).toEqual([]);
+import {test,expect} from '@playwright/test';
+import {backend} from './pages-backend.mjs';
+
+const id=(group,index)=>group+'0000000-0000-4000-8000-'+String(index).padStart(12,'0');
+const units=['مالی آزمایشی','فروش آزمایشی','خدمات آزمایشی'].map((name,index)=>({
+  id:id('2',index+1),name,sort_order:index,parent_id:null,
+}));
+const nodes=Array.from({length:44},(_,index)=>({
+  id:id('3',index+1),name:'فرآیند آزمایشی '+(index+1),code:'SYN-'+String(index+1).padStart(2,'0'),
+  kind:'PROCESS',parent_id:null,content_status:'DRAFT',owner_org_unit_id:units[index<5?0:index<22?1:2].id,
+}));
+const documents=[...nodes.flatMap((process,index)=>['BPMN2_PDF','EDUCATIONAL_PDF'].map((doc_type,offset)=>({
+  id:id('4',index*2+offset+1),process_id:process.id,doc_type,
+  title:'سند آزمایشی '+(index*2+offset+1),external_url:'https://files.example.invalid/document-'+(index*2+offset+1),
+}))),...['مرجع اول آزمایشی','مرجع دوم آزمایشی'].map((title,index)=>({
+  id:id('4',89+index),process_id:nodes[0].id,doc_type:'REFERENCE',title,
+}))];
+const kpis=[{id:id('5',1),name:'شاخص آزمایشی واردسازی',code:'SYN-KPI',readiness_status:'GAP'}];
+const fixture={
+  organization:{id:id('1',1),name:'سازمان آزمایشی',display_name:'نما',primary_color:'#bd2739'},
+  nodes,units,kpis,documents,positions:[],persons:[],assignments:[],profiles:[],links:[],relations:[],
+  references:nodes.map(process=>({process_id:process.id,main_steps:'گام اول آزمایشی\nگام دوم آزمایشی'})),
+  requirements:Array.from({length:3},(_,index)=>({id:id('6',index+1),kpi_id:kpis[0].id,
+    required_for:'نیاز آزمایشی '+(index+1),field_or_event_name:'رویداد آزمایشی'})),
+};
+
+test('authenticated Viewer reviews the synthetic 44-process and 90-document package',async({page})=>{
+  test.setTimeout(45000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await backend(page,{role:'VIEWER',fixture});
+  await page.goto('./#/processes');
+  await expect(page.locator('tbody tr')).toHaveCount(44);
+  for(const index of [0,18,37]){
+    const process=nodes[index];
+    const owner=units.find(unit=>unit.id===process.owner_org_unit_id);
+    const doc=documents.find(row=>row.process_id===process.id&&row.doc_type==='BPMN2_PDF');
+    await page.goto('./#/processes');
+    await page.getByLabel('جست‌وجو در فرآیندها').fill(process.code);
+    await page.getByRole('link',{name:process.name,exact:true}).click();
+    await expect(page.getByRole('heading',{name:process.name,exact:true})).toBeVisible();
+    await expect(page.locator('.process-meta')).toContainText(owner.name);
+    await expect(page.locator('.draft-note')).toContainText('پیش‌نویس');
+    await page.locator('details[data-section=steps] > summary').click();
+    await expect(page.locator('.linear-step')).toHaveCount(2);
+    await page.locator('details[data-section=documents] > summary').click();
+    await expect(page.locator('.document-list a[href="'+doc.external_url+'"]')).toContainText('باز کردن سند');
+    await expect(page.getByRole('button',{name:'ویرایش شناسنامه',exact:true})).toHaveCount(0);
+  }
+  await page.goto('./#/processes');
+  await page.getByLabel('فیلتر دپارتمان',{exact:true}).selectOption(units[0].id);
+  await expect(page.locator('tbody tr')).toHaveCount(5);
+  await page.goto('./#/kpis/'+kpis[0].id);
+  await expect(page.locator('.requirement')).toHaveCount(3);
+  await expect(page.locator('main')).toContainText('تعیین نشده');
+  await page.goto('./#/documents');
+  await expect(page.locator('.document-list article')).toHaveCount(90);
+  expect(errors).toEqual([]);
 });

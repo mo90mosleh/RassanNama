@@ -1,2 +1,43 @@
-import{test,expect}from'@playwright/test';import{backend}from'./pages-backend.mjs';test.skip(!process.env.PAGES_BASE_PATH,'Pages only');
-for(const width of [1440,390])test('chart hamburger opens navigation and closes correctly at '+width,async({page})=>{await page.setViewportSize({width,height:844});await backend(page);await page.goto('./#/organization/chart');await expect(page.getByRole('link',{name:'بازگشت به داشبورد',exact:true})).toHaveCount(0);const toggle=page.getByRole('button',{name:'نمایش منوی اصلی چارت',exact:true});await expect(toggle).toBeVisible();await expect(page.locator('.topbar')).toBeVisible();const buttonBox=await toggle.boundingBox(),titleBox=await page.locator('.chart-shell-page-title').boundingBox();expect(buttonBox.x).toBeGreaterThan(titleBox.x);await toggle.click();const drawer=page.getByRole('dialog',{name:'منوی چارت سازمانی'});await expect(drawer).toBeVisible();await expect(page.getByRole('button',{name:'بستن منوی اصلی',exact:true})).toBeFocused();await page.keyboard.press('Shift+Tab');expect(await drawer.evaluate(el=>el.contains(document.activeElement))).toBe(true);await page.keyboard.press('Escape');await expect(drawer).not.toBeVisible();await expect(toggle).toBeFocused();await toggle.click();await drawer.getByRole('link',{name:'مدیریت فرآیندها',exact:true}).click();await expect(page).toHaveURL(/#\/architecture$/);await page.goBack();await expect(toggle).toBeVisible();await expect(toggle).toHaveAttribute('aria-expanded','false');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);});
+import {test,expect} from '@playwright/test';
+import {backend} from './pages-backend.mjs';
+
+test('desktop chart uses the shared sidebar without losing navigation state',async({page})=>{
+ await page.setViewportSize({width:1440,height:844});
+ await backend(page);
+ await page.goto('./#/organization/chart');
+ await expect(page.getByRole('link',{name:'بازگشت به داشبورد',exact:true})).toHaveCount(0);
+ const toggle=page.locator('button[aria-controls="main-sidebar"]');
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ await toggle.focus();
+ await page.keyboard.press('Enter');
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await page.getByRole('navigation',{name:'منوی اصلی',exact:true}).getByRole('link',{name:'مدیریت فرآیندها',exact:true}).click();
+ await expect(page).toHaveURL(/#\/architecture$/);
+ await page.goBack();
+ await expect(toggle).toHaveAttribute('aria-expanded','true');
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('mobile chart uses the shared account drawer and restores keyboard focus',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await backend(page);
+ await page.goto('./#/organization/chart');
+ const toggle=page.getByRole('button',{name:'حساب و بخش‌های بیشتر',exact:true});
+ await toggle.click();
+ const drawer=page.getByRole('dialog',{name:'حساب و بخش‌های بیشتر'});
+ await expect(drawer).toBeVisible();
+ await expect(drawer.getByRole('button',{name:'بستن منوی موبایل',exact:true})).toBeFocused();
+ await page.keyboard.press('Shift+Tab');
+ expect(await drawer.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+ await page.keyboard.press('Escape');
+ await expect(drawer).toBeHidden();
+ await expect(toggle).toBeFocused();
+ await toggle.click();
+ await drawer.getByRole('link',{name:'مستندات',exact:true}).click();
+ await expect(page).toHaveURL(/#\/documents$/);
+ await page.goBack();
+ await expect(toggle).toHaveAttribute('aria-expanded','false');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
