@@ -17,6 +17,12 @@ test('desktop chart uses the shared sidebar without losing navigation state',asy
  await expect(toggle).toHaveAttribute('aria-expanded','true');
  await toggle.click();
  await expect(toggle).toHaveAttribute('aria-expanded','false');
+ const version=page.locator('.candidate-version');
+ const assistant=page.getByRole('button',{name:'باز کردن نمایار',exact:true});
+ await expect(version).toBeVisible();
+ await expect(assistant).toBeVisible();
+ const bounds=await version.boundingBox();
+ expect(bounds.y+bounds.height).toBeLessThan((await assistant.boundingBox()).y);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 

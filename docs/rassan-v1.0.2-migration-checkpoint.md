@@ -295,3 +295,7 @@ Start with phase 1d when the operator can inspect the authorized browser profile
 
 - Verified mobile route fit, authenticated account navigation, Documents, login and sign-out, touch access to the chart list and its ancestry, related records and chart state restored by Back. The protected portal cases use the supported sign-in flow and still exercise chart/architecture branch expansion, branding and Viewer settings denial.
 - Authenticated Namayar tests verified idle prompts, reduced motion, route context and contextual follow-up, exact internal and external references, process and chart navigation, literal rendering of malicious-looking record text without execution, and the absence of an AI request in data mode. Awaiting the rendered links avoids animation-dependent timing in these assertions.
+
+### Step 1 / collapsed sidebar version spacing
+
+- Reproduced an overlap between the version label and Namayar while the desktop sidebar was collapsed. Applied the existing desktop footer spacing to the collapsed state. Reviewed the corrected rendered footer at 1280×800, 1366×768, 1440×900 and 1920×1080; the measured gap was 16 px in each view. Added the separation assertion to the existing desktop chart navigation case and verified that assertion locally.
