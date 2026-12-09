@@ -3,9 +3,9 @@ import type {PowerBiReport} from './PowerBiReports';
 
 export type ChartKind = 'line' | 'bar' | 'pie';
 export type Theme = 'ocean' | 'forest' | 'sunset';
-export type Card = {id: string; kpiId: string; kind: ChartKind; theme?: Theme; labels?: boolean};
+export type Card = {id: string; kpiId: string; kind: ChartKind; theme?: Theme; labels?: boolean; derived?: boolean};
 type Revision = {value: number; note: string; actor: string; savedAt: string};
-export type Measurement = {kpiId: string; date: string; revisions: Revision[]};
+export type Measurement = {id?:string;start?:string;kpiId: string; date: string; revisions: Revision[]};
 export type Model = {cards: Card[]; measurements: Measurement[]; reports: PowerBiReport[]};
 
 const empty: Model = {cards: [], measurements: [], reports: []};
@@ -27,15 +27,15 @@ export function monitoringForData(data:Data):Model {
 
   const measurements=new Map<string,Measurement>();
   for(const row of data.kpiMeasurements??[]){
-    const key=row.kpi_id+':'+row.period_end;
-    const measurement=measurements.get(key)??{kpiId:row.kpi_id,date:row.period_end,revisions:[]};
+    const key=row.measurement_id;
+    const measurement=measurements.get(key)??{id:key,start:row.period_start,kpiId:row.kpi_id,date:row.period_end,revisions:[]};
     measurement.revisions.push({value:row.actual_value,note:row.note??'',actor:'',savedAt:row.created_at});
     measurement.revisions.sort((left,right)=>left.savedAt.localeCompare(right.savedAt));
     measurements.set(key,measurement);
   }
   const measuredKpis=new Set([...measurements.values()].map(measurement=>measurement.kpiId));
-  const cards:Card[]=data.kpis.filter(kpi=>measuredKpis.has(kpi.id))
-    .map(kpi=>({id:kpi.id,kpiId:kpi.id,kind:'line'}));
+  const cards:Card[]=data.kpiDashboardCards?.length?data.kpiDashboardCards:
+    data.kpis.filter(kpi=>measuredKpis.has(kpi.id)).map(kpi=>({id:kpi.id,kpiId:kpi.id,kind:'line',derived:true}));
   return {cards,measurements:[...measurements.values()],reports:availablePowerBiReports(data)};
 }
 

@@ -13,6 +13,7 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
   const dataRequests=[];
   let revision='fixture-revision';
   let viewerActive=true;
+  const measurements=[];
   await page.route('**/auth/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/token')){
@@ -61,6 +62,24 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     }
     if(path.endsWith('/rassan_access_context')){
       await route.fulfill({json:{fullOkr:role!=='EMPLOYEE',powerBi:role!=='EMPLOYEE',orgCurrentObjectives:role!=='EMPLOYEE',departmentIds:['50000000-0000-4000-8000-000000000001']}});
+      return;
+    }
+    if(path.endsWith('/kpis')){
+      await route.fulfill({json:[{id:'80000000-0000-4000-8000-000000000001',name:'شاخص آزمایشی',code:'SYN-K1',readiness_status:'DEFINED'}]});
+      return;
+    }
+    if(path.endsWith('/rassan_kpi_series')){
+      await route.fulfill({json:measurements});
+      return;
+    }
+    if(path.endsWith('/rassan_register_kpi_value')){
+      expect(role).toBe('ADMIN');
+      const payload=route.request().postDataJSON();
+      expect(payload.p_request).toMatch(/^[a-f0-9-]{36}$/);
+      expect(payload.p_value).toBe(12.5);
+      measurements.push({measurement_id:'measurement-fixture',kpi_id:payload.p_kpi,period_start:payload.p_date,
+        period_end:payload.p_date,actual_value:payload.p_value,note:payload.p_note,created_at:new Date().toISOString()});
+      await route.fulfill({json:null});
       return;
     }
     if(path.endsWith('/power_bi_reports')){
@@ -220,4 +239,27 @@ test('Power BI comes from protected records and an employee without a grant neve
   await expect(employee.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
   expect(mock.dataRequests.some(path=>path.endsWith('/power_bi_reports'))).toBe(false);
   await employee.close();
+});
+
+
+test('KPI registration uses the protected API and the saved history reloads without a browser-local copy',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.goto('./#/kpis?tab=profiles');
+  await page.getByRole('button',{name:'ثبت مقادیر',exact:true}).click();
+  await page.locator('.kpi-form select').first().selectOption({label:'شاخص آزمایشی (SYN-K1)'});
+  await page.locator('summary').filter({hasText:'تاریخ اندازه‌گیری'}).click();
+  await page.locator('.jalali-calendar button[aria-pressed]:not([disabled])').first().click();
+  await page.getByRole('spinbutton',{name:/مقدار واقعی/}).fill('12.5');
+  await page.getByLabel('توضیح اختیاری',{exact:true}).fill('اندازه‌گیری آزمایشی');
+  await page.getByRole('button',{name:'ثبت مقدار',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('مقدار شاخص ذخیره شد.');
+  expect(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith('nama-kpi-monitoring-v1:')))).toBe(false);
+  await page.reload();
+  await page.getByRole('button',{name:'ثبت مقادیر',exact:true}).click();
+  await page.locator('.kpi-form select').first().selectOption({label:'شاخص آزمایشی (SYN-K1)'});
+  await page.locator('.kpi-chart-values summary').click();
+  await expect(page.getByText(/اندازه‌گیری آزمایشی/)).toBeVisible();
 });

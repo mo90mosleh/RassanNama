@@ -43,3 +43,6 @@ printf '%s\n' 'Rassan transaction, revision and check-in preservation assertions
 sql < supabase/migrations/20261209070850_rassan_account_access_lifecycle.sql
 sql < tests/rassan-account-access.sql
 printf '%s\n' 'Rassan administrator-only account access lifecycle assertions passed.'
+sql < supabase/migrations/20261209071305_rassan_kpi_persistence.sql
+sql < tests/rassan-kpi-persistence.sql
+printf '%s\n' 'Rassan KPI legacy history, author reference and replay assertions passed.'
