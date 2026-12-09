@@ -4,3 +4,7 @@ project_id = "rassan-nama"
 # A session does not yet exist at sign-in. The handler checks the origin,
 # applies its database attempt limit and delegates credentials to Supabase Auth.
 verify_jwt = false
+
+[functions.namayar-groq-test]
+# Membership is verified on every request through the authenticated Rassan Data API.
+verify_jwt = false

@@ -39,7 +39,7 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     const path=new URL(route.request().url()).pathname;
     expect(route.request().headers().authorization).toBe('Bearer '+token);
     if(path.endsWith('/portal_memberships')){
-      await route.fulfill({json:authorized?{role}:null});
+      await route.fulfill({json:authorized?{role,person_id:role==='EMPLOYEE'?'40000000-0000-4000-8000-000000000001':null}:null});
       return;
     }
 
@@ -63,6 +63,10 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     }
     if(path.endsWith('/rassan_access_context')){
       await route.fulfill({json:{fullOkr:role!=='EMPLOYEE',powerBi:role!=='EMPLOYEE',orgCurrentObjectives:role!=='EMPLOYEE',departmentIds:['50000000-0000-4000-8000-000000000001']}});
+      return;
+    }
+    if(path.endsWith('/persons')){
+      await route.fulfill({json:[{id:'40000000-0000-4000-8000-000000000001',display_name:'کارمند آزمایشی',email:null,phone:null}]});
       return;
     }
     if(path.endsWith('/kpis')){
@@ -284,4 +288,21 @@ test('Admin manually edits a KPI profile while preserving its identity',async ({
   await expect(page.getByRole('heading',{name:'شاخص آزمایشی به‌روزشده',exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading',{name:'شاخص آزمایشی به‌روزشده',exact:true})).toBeVisible();
+});
+
+
+test('Namayar answers employee identity locally without sending the question to Groq',async ({page})=>{
+  await mockSession(page,'EMPLOYEE');
+  const providerPosts=[];
+  page.on('request',request=>{
+    if(request.method()==='POST'&&request.url().includes('/functions/v1/namayar-groq-test'))providerPosts.push(request.url());
+  });
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.getByRole('button',{name:'باز کردن نمایار',exact:true}).click();
+  await page.getByRole('textbox',{name:'سؤال از نمایار',exact:true}).fill('من کی هستم؟');
+  await page.getByRole('button',{name:'ارسال سؤال',exact:true}).click();
+  await expect(page.getByRole('log',{name:'پیام‌های نمایار'})).toContainText('شما کارمند آزمایشی هستید.');
+  expect(providerPosts).toEqual([]);
 });

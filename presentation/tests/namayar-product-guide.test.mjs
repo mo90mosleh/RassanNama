@@ -61,11 +61,10 @@ test('position KPIs use explicit position mappings and do not silently inherit a
  assert.ok(r.links.some(l=>l.href==='/kpis/'+direct.kpi_id));
  assert.ok(r.links.every(l=>data.kpiOrgLinks.some(k=>k.kpi_id===l.href.split('/').at(-1)&&group.memberIds.includes(k.position_id))));
 });
-test('Edge gateway separates independent questions from page entity and bundles product guide',async()=>{
- const source=await readFile(new URL('../supabase/functions/namayar-groq-test/index.ts',import.meta.url),'utf8');
- assert.match(source,/classifyQuestionIntent/);
- assert.match(source,/intent==='entity'\?entity:null/);
- assert.match(source,/findProductHelp\(question\)/);
- assert.match(source,/productHelpTopics\.map/);
- assert.match(source,/mode:'product-guide'/);
+test('product and contextual help stay in the portal while Groq receives public topics',async()=>{
+ const gateway=await readFile(new URL('../supabase/functions/namayar-groq-test/index.ts',import.meta.url),'utf8');
+ const portal=await readFile(new URL('../portal/namayar/Namayar.tsx',import.meta.url),'utf8');
+ assert.match(portal,/findProductHelp\(question\)/);
+ assert.match(gateway,/publicTopicPrompt\(body\?\.topic\)/);
+ assert.doesNotMatch(gateway,/rassan-presentation\.json|body\?\.history|body\?\.context/);
 });

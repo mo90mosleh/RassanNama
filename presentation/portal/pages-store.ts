@@ -1,12 +1,18 @@
 import type {Card} from './kpi-monitoring-storage';
 import type {PowerBiReport} from './PowerBiReports';
-import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,KPI,Role,PortalAuthorization,PortalKpiMeasurement}from'./types';
+import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,KPI,Role,PortalAuthorization,PortalKpiMeasurement,PositionResponsibility}from'./types';
 import {createOkrPatch,decodePortalOkr,type PortalOkr} from './okr/portfolio-storage';
 import type {OkrPortfolio} from './okr/model';
 const config=window.__PORTAL_CONFIG__;
 const org=()=>{if(!config.organizationId)throw Error('سازمان مقصد پیکربندی نشده است.');return config.organizationId;};
 function fail(error:{code?:string;message?:string}|null){if(!error)return;if(error.code==='23503')throw Error('این رکورد وابستگی دارد یا مرجع انتخاب‌شده معتبر نیست.');if(error.code==='23505')throw Error('این کد یا تخصیص قبلاً ثبت شده است.');if(error.code==='23514')throw Error(error.message?.includes('cycle')?'انتخاب این والد باعث ایجاد چرخه می‌شود.':'اطلاعات با قواعد پایگاه داده سازگار نیست.');if(['42501','PGRST301','PGRST302'].includes(error.code??''))throw Error('اجازهٔ انجام این عملیات را ندارید. دوباره وارد شوید.');throw Error('ارتباط با پایگاه داده یا ثبت تغییرات انجام نشد. دوباره تلاش کنید.');}
-async function roleFor(userId:string):Promise<Role|null>{const{data,error}=await authClient!.from('portal_memberships').select('role').eq('organization_id',org()).eq('user_id',userId).abortSignal(AbortSignal.timeout(12000)).retry(false).maybeSingle();fail(error);return data?.role==='ADMIN'||data?.role==='VIEWER'||data?.role==='EMPLOYEE'?data.role:null;}
+async function membershipFor(userId:string):Promise<{role:Role;personId?:string}|null>{
+ const{data,error}=await authClient!.from('portal_memberships').select('role,person_id')
+  .eq('organization_id',org()).eq('user_id',userId).abortSignal(AbortSignal.timeout(12000)).retry(false).maybeSingle();
+ fail(error);
+ if(data?.role!=='ADMIN'&&data?.role!=='VIEWER'&&data?.role!=='EMPLOYEE')return null;
+ return {role:data.role,personId:data.person_id??undefined};
+}
 export async function savePortalOkr(organizationId:string,previous:PortalOkr,next:OkrPortfolio):Promise<PortalOkr>{
  if(!authClient)throw new AuthenticationRequired();
  const {data,error}=await authClient.rpc('rassan_save_okr',{
@@ -57,8 +63,9 @@ export async function savePortalKpiProfile(orgId:string,before:KPI,patch:KpiProf
 }
 export async function loadLivePages():Promise<Data>{const client=authClient;if(!client)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();
  if(!identity)throw new AuthenticationRequired();
- const role=await roleFor(identity.user.id);
- if(!role)throw new AuthenticationRequired('برای این حساب دسترسی فعال به سازمان ثبت نشده است.');
+ const membership=await membershipFor(identity.user.id);
+ if(!membership)throw new AuthenticationRequired('برای این حساب دسترسی فعال به سازمان ثبت نشده است.');
+ const {role,personId}=membership;
  const get=async<T,>(table:string,select='*'):Promise<T[]>=>{const{data,error}=await client.from(table).select(select).eq(table==='organizations'?'id':'organization_id',org()).abortSignal(AbortSignal.timeout(12000)).retry(false).returns<T[]>();fail(error);return data??[];};
  const[organizations,units,nodes,profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks]=await Promise.all([get<Data['organization']>('organizations','id,name,display_name,primary_color,logo_data_url'),get<NonNullable<Data['units']>[number]>('org_units'),get<NonNullable<Data['nodes']>[number]>('process_nodes'),get<NonNullable<Data['profiles']>[number]>('process_profiles'),get<NonNullable<Data['kpis']>[number]>('kpis'),get<NonNullable<Data['links']>[number]>('process_kpis'),get<NonNullable<Data['documents']>[number]>('documents'),get<NonNullable<Data['references']>[number]>('bpms_references'),get<NonNullable<Data['relations']>[number]>('process_relations'),get<NonNullable<Data['requirements']>[number]>('kpi_data_requirements'),get<NonNullable<Data['trainingVideos']>[number]>('process_training_videos'),get<Data['positions'][number]>('positions'),get<NonNullable<Data['kpiOrgLinks']>[number]>('kpi_org_links')]);
  const [accessResult,okrResult]=await Promise.all([
@@ -71,20 +78,22 @@ export async function loadLivePages():Promise<Data>{const client=authClient;if(!
  const authorization=accessResult.data as PortalAuthorization;
  const okr=decodePortalOkr(okrResult.data);
  if(!organizations.length)throw new AuthenticationRequired('دسترسی به سازمان در این نشست معتبر نیست.');
- const [persons,assignments,powerBiReports,kpiSeries,dashboardCards]=await Promise.all([
+ const [persons,assignments,powerBiReports,kpiSeries,dashboardCards,raci,authority]=await Promise.all([
   get<NonNullable<Data['persons']>[number]>('persons'),
   get<NonNullable<Data['assignments']>[number]>('assignments'),
   authorization.powerBi?get<PowerBiReport>('power_bi_reports','id,name,embed,guide,area,description'):Promise.resolve([]),
   client.rpc('rassan_kpi_series',{p_org:org()}).abortSignal(AbortSignal.timeout(12000)).retry(false),
   get<Omit<Card,'kpiId'|'theme'>&{kpi_id:string;theme:Card['theme']|null}>('kpi_dashboard_cards','id,kpi_id,kind,theme,labels'),
+  personId?get<PositionResponsibility>('raci_rows','process_id,role_label_or_position_id'):Promise.resolve([]),
+  personId?get<PositionResponsibility>('authority_rows','process_id,role_label_or_position_id'):Promise.resolve([]),
  ]);
  fail(kpiSeries.error);
  const kpiMeasurements=(kpiSeries.data??[]) as PortalKpiMeasurement[];
  const kpiDashboardCards=dashboardCards.map(({id,kpi_id,kind,theme,labels})=>({id,kpiId:kpi_id,kind,theme:theme??undefined,labels}));
- return{authorization,okr,powerBiReports,kpiMeasurements,kpiDashboardCards,organization:organizations[0],units:[...units].sort((a,b)=>a.sort_order-b.sort_order),nodes:[...nodes].sort((a,b)=>(a.code??'').localeCompare(b.code??'')),profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks,persons,assignments,user:{id:identity.user.id,name:role==='ADMIN'?'مدیر سازمان':role==='VIEWER'?'مشاهده‌گر':'کاربر واردشده',email:identity.user.email??'',role},dataSource:'live'}as Data;
+ return{authorization,okr,responsibilities:[...raci,...authority],powerBiReports,kpiMeasurements,kpiDashboardCards,organization:organizations[0],units:[...units].sort((a,b)=>a.sort_order-b.sort_order),nodes:[...nodes].sort((a,b)=>(a.code??'').localeCompare(b.code??'')),profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks,persons,assignments,user:{id:identity.user.id,personId,name:role==='ADMIN'?'مدیر سازمان':role==='VIEWER'?'مشاهده‌گر':'کاربر واردشده',email:identity.user.email??'',role},dataSource:'live'}as Data;
 }
 const fieldSets:Record<string,string[]>={'org-units':['name','code','parent_id'],positions:['title','org_unit_id','reports_to_position_id'],persons:['display_name','email','phone','extension','avatar_data_url'],assignments:['person_id','position_id'],organization:['name','display_name','primary_color','logo_data_url'],'training-videos':['process_id','title','external_url'],profiles:['objective','start_event','end_event','inputs','outputs','roles','expected_outcome','notes']};
-export async function mutatePages(path:string,method:string,value?:unknown){if(!authClient)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();if(!identity||await roleFor(identity.user.id)!=='ADMIN')throw Error('فقط مدیر تأییدشده اجازهٔ ثبت تغییرات دارد.');
+export async function mutatePages(path:string,method:string,value?:unknown){if(!authClient)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();if(!identity||(await membershipFor(identity.user.id))?.role!=='ADMIN')throw Error('فقط مدیر تأییدشده اجازهٔ ثبت تغییرات دارد.');
  const[kind,id]=path.split('/'),allowed=fieldSets[kind];if(!allowed)throw Error('عملیات پشتیبانی نمی‌شود.');if(id&&!/^[0-9a-f-]{36}$/i.test(id))throw Error('شناسه معتبر نیست.');const input=value&&typeof value==='object'?value as Record<string,unknown>:{};const clean:Record<string,string|null>={};for(const field of allowed)if(field in input){const v=input[field];if(v!==null&&typeof v!=='string')throw Error('مقدار فیلد معتبر نیست.');if(typeof v==='string'&&v.length>(kind==='profiles'?4000:field==='avatar_data_url'?300000:field==='logo_data_url'?1400000:field==='email'?254:field==='external_url'?2048:150))throw Error('متن بیش از حد مجاز است.');clean[field]=typeof v==='string'?v.trim()||null:null;}
  if(kind==='persons'){if(clean.extension&&!/^[0-9]{1,10}$/.test(clean.extension))throw Error('داخلی باید شامل حداکثر ۱۰ رقم باشد.');if(clean.avatar_data_url&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(clean.avatar_data_url))throw Error('تصویر معتبر نیست.');}
  if(kind==='training-videos'&&method==='POST'){const url=new URL(clean.external_url??'');if(url.protocol!=='https:'||url.username||url.password)throw Error('نشانی ویدئو باید HTTPS و بدون نام کاربری یا رمز باشد.');}

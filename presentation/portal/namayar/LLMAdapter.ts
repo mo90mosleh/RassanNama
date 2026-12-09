@@ -1,11 +1,20 @@
+import {publicTopicForQuestion} from '../../supabase/functions/namayar-groq-test/public-topics';
 import{withinScope,refusalReply}from'./scope';
 import type{AllowedData,PageContext,Reply,AssistantLink}from'./types';
 import{validateReplyLinks,validInternalRoute}from'./router';
 
 const ENDPOINT='https://oozwypufxjkpamkdygjm.supabase.co/functions/v1/namayar-groq-test';
+type AuthorizationHeaders=()=>Promise<HeadersInit>;
+async function browserAuthorization():Promise<HeadersInit>{
+  const {verifiedSession}=await import('../auth');
+  const identity=await verifiedSession();
+  const key=window.__PORTAL_CONFIG__.publishableKey;
+  if(!identity||!key)throw Error('برای پاسخ‌گویی هوشمند دوباره وارد شوید.');
+  return {Authorization:'Bearer '+identity.session.access_token,apikey:key};
+}
 export async function fetchSharedQuota():Promise<number|null>{
   try{
-    const res=await fetch(ENDPOINT,{cache:'no-store'});
+    const res=await fetch(ENDPOINT,{cache:'no-store',headers:await browserAuthorization()});
     if(!res.ok)return null;
     const data=await res.json();
     return typeof data.remaining_percent==='number'?Math.max(0,Math.min(100,data.remaining_percent)):null;
@@ -22,18 +31,18 @@ export class DisabledLLMAdapter implements LLMAdapter{
 }
 export class GroqPilotAdapter implements LLMAdapter{
   readonly enabled=true;
-  async answer(question:string,context:PageContext,data:AllowedData,signal:AbortSignal,history:HistoryMessage[]=[],onDelta?:(text:string)=>void):Promise<Reply>{
+  constructor(private authorize:AuthorizationHeaders=browserAuthorization){}
+  async answer(question:string,context:PageContext,data:AllowedData,signal:AbortSignal,_history:HistoryMessage[]=[],onDelta?:(text:string)=>void):Promise<Reply>{
     if(!withinScope(data,context,question))return refusalReply();
+    const topic=publicTopicForQuestion(question);
+    if(!topic)throw Error('این سؤال در راهنمای عمومی مدل پشتیبانی نمی‌شود.');
     let result:Response;
     try{
+      const headers=new Headers(await this.authorize());
+      headers.set('Content-Type','application/json');
       result=await fetch(ENDPOINT,{
-        method:'POST',mode:'cors',credentials:'omit',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          question:question.slice(0,1200),
-          context:{path:context.path,pageType:context.pageType,title:context.title,entity:context.entity},
-          history:history.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,600)})),stream:Boolean(onDelta)
-        }),signal
+        method:'POST',mode:'cors',credentials:'omit',headers,
+        body:JSON.stringify({topic,stream:Boolean(onDelta)}),signal,
       });
     }catch{
       if(signal.aborted)throw Error('درخواست لغو شد.');

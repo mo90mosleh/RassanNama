@@ -71,7 +71,7 @@ test('Namayar product help routes OKR questions to the integrated workspace',()=
  const topic=findProductHelp('در نما مدیریت OKR چه امکاناتی دارد؟');
  assert.equal(topic?.id,'okr-management');
  assert.equal(topic?.route,'/okr');
- assert.ok(topic.paragraphs.some(p=>p.includes('پاییز ۱۴۰۵')));
+ assert.ok(topic.paragraphs.some(p=>p.includes('اهداف من')));
 });
 
 test('cycle directory replaces the demo-data banner and offers creation from the directory',async()=>{
