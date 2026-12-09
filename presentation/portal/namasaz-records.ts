@@ -1,15 +1,16 @@
-import {authClient,AuthenticationRequired} from './auth';
+import {authClient,verifiedSession,AuthenticationRequired} from './auth';
 import type {Data} from './types';
 
 type Table='process_nodes'|'process_profiles'|'org_units'|'positions';
 export type Fields=Record<string,string|null>;
 type Option={value:string;label:string};
 export type WizardField={name:string;label:string;optional?:boolean;options?:Option[];multiline?:boolean};
+export type WizardReceipt={href:string;undo?:()=>Promise<void>};
 export type WizardOperation={
   title:string;
   fields:WizardField[];
   defaults?:(id:string)=>Fields;
-  prepare:(values:Fields)=>()=>Promise<string>;
+  prepare:(values:Fields)=>()=>Promise<string|WizardReceipt>;
 };
 
 const option=(value:string,label:string):Option=>({value,label});
@@ -23,6 +24,8 @@ function pick(fields:WizardField[],source:object):Fields{
 
 async function saveRow(organization:string,table:Table,patch:Fields,before?:Fields){
   if(!authClient)throw new AuthenticationRequired();
+  const identity=await verifiedSession();
+  if(!identity)throw new AuthenticationRequired();
   const relation=authClient.from(table);
   let request;
   if(before){
@@ -31,11 +34,25 @@ async function saveRow(organization:string,table:Table,patch:Fields,before?:Fiel
       request=value===null?request.is(column,null):request.eq(column,value);
     }
   }else request=relation.insert({...patch,organization_id:organization});
-  const {data,error}=await request.select('id').abortSignal(AbortSignal.timeout(12000)).retry(false);
+  const {data,error}=await request.select('*').abortSignal(AbortSignal.timeout(12000)).retry(false);
   if(error?.code==='23505')throw Error('کد تکراری است یا رکورد هم‌زمان ثبت شده است.');
   if(error?.code==='23503'||error?.code==='23514')throw Error('وابستگی رکورد معتبر نیست یا در ساختار چرخه ایجاد می‌کند.');
   if(error||data?.length!==1)throw Error('ثبت انجام نشد. دسترسی و آخرین نسخهٔ رکورد را بررسی کنید.');
-  return String(data[0].id);
+  const after=data[0] as Record<string,unknown>,id=String(after.id);
+  return {id,undo:async()=>{
+    const current=await verifiedSession();
+    if(!identity||!current||current.user.id!==identity.user.id)throw new AuthenticationRequired();
+    let undo=before?authClient!.from(table).update(before):authClient!.from(table).delete();
+    undo=undo.eq('organization_id',organization).eq('id',id);
+    // Match the complete returned row: never overwrite an intervening edit, even to another field.
+    for(const[column,value]of Object.entries(after)){
+      if(value!==null&&!['string','number','boolean'].includes(typeof value))throw Error('این رکورد برای واگردانی مستقیم مناسب نیست.');
+      undo=value===null?undo.is(column,null):undo.eq(column,value);
+    }
+    const result=await undo.select('id').abortSignal(AbortSignal.timeout(12000)).retry(false);
+    if(result.error?.code==='23503')throw Error('این رکورد وابستگی تازه دارد؛ واگردانی انجام نشد.');
+    if(result.error||result.data?.length!==1)throw Error('رکورد تغییر کرده یا دسترسی شما لغو شده است؛ واگردانی انجام نشد.');
+  }};
 }
 
 export function namasazOperations(data:Data):{title:string;operations:WizardOperation[]}[]{
@@ -63,9 +80,9 @@ export function namasazOperations(data:Data):{title:string;operations:WizardOper
       throw Error('این کد قبلاً ثبت شده است.');
     const id=before?.id??crypto.randomUUID();
     return async()=>{
-      await saveRow(organization,'process_nodes',{...patch,updated_at:new Date().toISOString(),...(before?{}:{id,kind:'PROCESS'})},
+      const saved=await saveRow(organization,'process_nodes',{...patch,updated_at:new Date().toISOString(),...(before?{}:{id,kind:'PROCESS'})},
         before?{id,kind:'PROCESS',...pick(processFields,before)}:undefined);
-      return '/processes/'+id;
+      return {href:'/processes/'+id,undo:saved.undo};
     };
   }
 
@@ -85,9 +102,9 @@ export function namasazOperations(data:Data):{title:string;operations:WizardOper
         const record=data.profiles.find(profile=>profile.process_id===id);
         const fields=pick(profileFields,values);
         return async()=>{
-          await saveRow(organization,'process_profiles',record?fields:{process_id:id,...fields},
+          const saved=await saveRow(organization,'process_profiles',record?fields:{process_id:id,...fields},
             record?{process_id:id,...pick(profileFields,record)}:undefined);
-          return '/processes/'+id;
+          return {href:'/processes/'+id,undo:saved.undo};
         };
       }},
     {title:'ویرایش گروه معماری',fields:[select('record','گروه معماری',groupOptions),...groupFields],
@@ -96,26 +113,26 @@ export function namasazOperations(data:Data):{title:string;operations:WizardOper
         if(!before)throw Error('گروه پیدا نشد.');
         const patch=pick(groupFields,values);
         return async()=>{
-          await saveRow(organization,'process_nodes',{...patch,updated_at:new Date().toISOString()},
+          const saved=await saveRow(organization,'process_nodes',{...patch,updated_at:new Date().toISOString()},
             {id:before.id,kind:'GROUP',...pick(groupFields,before)});
-          return '/architecture';
+          return {href:'/architecture',undo:saved.undo};
         };
       }},
   ]},{title:'چارت سازمانی',operations:[
     {title:'تعریف سمت',fields:positionFields,prepare:values=>{
       const fields={id:crypto.randomUUID(),...pick(positionFields,values)};
-      return async()=>{await saveRow(organization,'positions',fields);return chartPath;};
+      return async()=>{const saved=await saveRow(organization,'positions',fields);return {href:chartPath,undo:saved.undo};};
     }},
     {title:'ویرایش سمت و جایگاه آن',fields:[select('record','سمت',positions),...positionFields],
       defaults:id=>pick(positionFields,data.positions.find(position=>position.id===id)??{}),prepare:values=>{
         const before=data.positions.find(position=>position.id===values.record);
         if(!before)throw Error('سمت پیدا نشد.');
         const fields=pick(positionFields,values);
-        return async()=>{await saveRow(organization,'positions',fields,{id:before.id,...pick(positionFields,before)});return chartPath;};
+        return async()=>{const saved=await saveRow(organization,'positions',fields,{id:before.id,...pick(positionFields,before)});return {href:chartPath,undo:saved.undo};};
       }},
     {title:'تعریف دپارتمان',fields:unitFields,prepare:values=>{
       const fields={id:crypto.randomUUID(),...pick(unitFields,values)};
-      return async()=>{await saveRow(organization,'org_units',fields);return chartPath;};
+      return async()=>{const saved=await saveRow(organization,'org_units',fields);return {href:chartPath,undo:saved.undo};};
     }},
   ]}];
 }

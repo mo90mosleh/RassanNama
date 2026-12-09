@@ -1,6 +1,7 @@
 import {useState,type FormEvent} from 'react';
-import {ChartNoAxesCombined,ClipboardList,Network,Target} from 'lucide-react';
-import {namasazOperations} from './namasaz-records';
+import {ChartNoAxesCombined,ClipboardList,Network,Target,Undo2} from 'lucide-react';
+import {revisionField,validateWizardDraft} from './namasaz-revision';
+import {namasazOperations,type WizardReceipt} from './namasaz-records';
 import {performanceOperations} from './namasaz-performance';
 import type {Data} from './types';
 import {errorMessage,Heading,Link} from './ui';
@@ -12,8 +13,12 @@ export function Namasaz({data,refresh}:{data:Data;refresh:()=>Promise<void>}){
   const [index,setIndex]=useState(0);
   const [answer,setAnswer]=useState<string>();
   const [draft,setDraft]=useState<Record<string,string|null>>({});
-  const [preview,setPreview]=useState<{commit:()=>Promise<string>}|null>(null);
+  const [preview,setPreview]=useState<{commit:()=>Promise<string|WizardReceipt>}|null>(null);
   const [destination,setDestination]=useState('');
+  const [receipt,setReceipt]=useState<WizardReceipt|null>(null);
+  const [turns,setTurns]=useState<{question:string;answer:string}[]>([]);
+  const [revising,setRevising]=useState(false);
+  const [message,setMessage]=useState('');
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const modules=[...namasazOperations(data),...performanceOperations(data)];
@@ -24,7 +29,7 @@ export function Namasaz({data,refresh}:{data:Data;refresh:()=>Promise<void>}){
   const ready=Boolean(action&&index>=action.fields.length);
 
   function choose(next?:number){
-    setOperation(next);setIndex(0);setAnswer(undefined);setDraft({});setPreview(null);setDestination('');setError('');
+    setOperation(next);setTurns([]);setRevising(false);setIndex(0);setAnswer(undefined);setDraft({});setPreview(null);setDestination('');setError('');
   }
 
   function accept(event:FormEvent<HTMLFormElement>){
@@ -36,12 +41,13 @@ export function Namasaz({data,refresh}:{data:Data;refresh:()=>Promise<void>}){
       return;
     }
     setDraft(field.name==='record'&&trimmed!==draft.record?{...action.defaults?.(trimmed),record:trimmed}:{...draft,[field.name]:trimmed||null});
-    setAnswer(undefined);setError('');setIndex(index+1);
+    setTurns(previous=>[...previous,{question:field.label,answer:field.options?.find(option=>option.value===trimmed)?.label??(trimmed||'—')}]);
+    setAnswer(undefined);setError('');setIndex(revising?action.fields.length:index+1);setRevising(false);
   }
 
   function review(){
     if(!ready||!action||busy)return;
-    try{setPreview({commit:action.prepare(draft)});setError('');}
+    try{validateWizardDraft(action.fields,draft);setPreview({commit:action.prepare(draft)});setError('');}
     catch(error){setError(errorMessage(error));}
   }
 
@@ -49,13 +55,17 @@ export function Namasaz({data,refresh}:{data:Data;refresh:()=>Promise<void>}){
     if(!preview||busy||data.user.role!=='ADMIN')return;
     setBusy(true);setError('');
     try{
-      const location=await preview.commit();
-      setPreview(null);setOperation(undefined);setDestination(location);
+      const result=await preview.commit();
+      const saved=typeof result==='string'?{href:result}:result;
+      setReceipt(saved);setPreview(null);setOperation(undefined);setDestination(saved.href);setMessage('');
       try{await refresh();}catch{setError('تغییر ثبت شد. برای بازخوانی اطلاعات صفحه را تازه کنید.');}
     }catch(error){setError(errorMessage(error));}
     finally{setBusy(false);}
   }
 
+  function revise(next:number){if(busy)return;setPreview(null);setIndex(next);setAnswer(undefined);setRevising(ready);setError('');}
+  function interpret(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!action||busy)return;const form=event.currentTarget,command=String(new FormData(form).get('command')??''),next=revisionField(command,action.fields);if(next<0){setError('نام یک فیلد را همراه «تغییر» بنویسید یا از پاسخ‌های فعلی انتخاب کنید.');return;}form.reset();revise(next);}
+  async function undo(){if(!receipt?.undo||busy||data.user.role!=='ADMIN')return;setBusy(true);setError('');try{await receipt.undo();setReceipt(null);setDestination('');setMessage('آخرین عملیات واگردانی شد.');await refresh();}catch(error){setError(errorMessage(error));}finally{setBusy(false);}}
   return <div className="namasaz layout-page layout-fill" dir="rtl">
     <Heading title="نماساز" description="ساخت و ویرایش فرآیند، چارت سازمانی، شاخص و هدف"/>
     <div className="namasaz-grid layout-card-grid">{modules.map((module,id)=>{
@@ -68,6 +78,9 @@ export function Namasaz({data,refresh}:{data:Data;refresh:()=>Promise<void>}){
       <div className="namasaz-actions">{selected.operations.map((item,id)=><button className="secondary" key={item.title}
         type="button" disabled={busy} aria-pressed={operation===id} onClick={()=>choose(id)}>{item.title}</button>)}</div>
       {action&&<>
+        <ol className="namasaz-dialogue" aria-label="گفت‌وگو با نماساز">{turns.map((turn,i)=><li key={i}><span>{turn.question}</span><strong>{turn.answer}</strong></li>)}</ol>
+        {Object.keys(draft).length>0&&!preview&&<><form className="namasaz-revision" onSubmit={interpret}><label>درخواست اصلاح<input name="command" placeholder="مثلاً مالکش رو تغییر بده" required maxLength={150}/></label><button type="submit" className="secondary" disabled={busy}>اعمال درخواست</button></form><div className="namasaz-actions" aria-label="پاسخ‌های فعلی">{action.fields.map((item,i)=>item.name in draft&&<button className="text-button" type="button" key={item.name} disabled={busy} onClick={()=>revise(i)}>{item.label} · {item.options?.find(option=>option.value===draft[item.name])?.label??draft[item.name]??'—'}</button>)}</div></>}
+
         {field&&!preview&&<form key={field.name} className="namasaz-fields" onSubmit={accept}>
           <label>{field.label}{field.options?<select value={value} onChange={event=>setAnswer(event.target.value)} required={!field.optional}>
             <option value="">{field.optional?'بدون مقدار':'انتخاب کنید'}</option>
@@ -91,6 +104,8 @@ export function Namasaz({data,refresh}:{data:Data;refresh:()=>Promise<void>}){
         </section>}
       </>}
       {error&&<p role="alert" className="alert error">{error}</p>}
+      {message&&<p role="status">{message}</p>}
+      {receipt?.undo&&<button type="button" className="secondary" disabled={busy} onClick={()=>void undo()}><Undo2 size={16}/>واگردانی آخرین عملیات</button>}
       {destination&&<p role="status">تغییر ثبت شد. <Link to={destination}>مشاهدهٔ نتیجه</Link></p>}
     </section>}
   </div>;
