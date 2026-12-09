@@ -1,6 +1,6 @@
 import type {Card} from './kpi-monitoring-storage';
 import type {PowerBiReport} from './PowerBiReports';
-import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,Role,PortalAuthorization,PortalKpiMeasurement}from'./types';
+import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,KPI,Role,PortalAuthorization,PortalKpiMeasurement}from'./types';
 import {createOkrPatch,decodePortalOkr,type PortalOkr} from './okr/portfolio-storage';
 import type {OkrPortfolio} from './okr/model';
 const config=window.__PORTAL_CONFIG__;
@@ -44,6 +44,16 @@ export async function deletePortalKpiCard(organizationId:string,cardId:string){
  const{error}=await authClient.from('kpi_dashboard_cards').delete().eq('organization_id',organizationId).eq('id',cardId)
   .abortSignal(AbortSignal.timeout(12000)).retry(false);
  fail(error);
+}
+type KpiProfilePatch=Pick<KPI,'name'|'code'|'description'|'formula_text'|'unit'|'frequency'|'data_source'|'target_value'|'readiness_status'>;
+export async function savePortalKpiProfile(orgId:string,before:KPI,patch:KpiProfilePatch){
+ if(!authClient)throw new AuthenticationRequired();
+ if(!before.updated_at)throw Error('پیش از ویرایش، شناسنامه را دوباره بار کنید.');
+ const{data,error}=await authClient.from('kpis').update({...patch,updated_at:new Date().toISOString()})
+  .eq('organization_id',orgId).eq('id',before.id).eq('updated_at',before.updated_at).select('id')
+  .abortSignal(AbortSignal.timeout(12000)).retry(false);
+ fail(error);
+ if(data?.length!==1)throw Error('شناسنامه تغییر کرده یا دسترسی شما معتبر نیست. صفحه را دوباره بار کنید.');
 }
 export async function loadLivePages():Promise<Data>{const client=authClient;if(!client)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();
  if(!identity)throw new AuthenticationRequired();

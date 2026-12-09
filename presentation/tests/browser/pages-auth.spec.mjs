@@ -14,6 +14,7 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
   let revision='fixture-revision';
   let viewerActive=true;
   const measurements=[];
+  const fixtureKpi={id:'80000000-0000-4000-8000-000000000001',name:'شاخص آزمایشی',code:'SYN-K1',readiness_status:'DEFINED',updated_at:'2026-01-01T00:00:00Z'};
   await page.route('**/auth/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/token')){
@@ -65,7 +66,12 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
       return;
     }
     if(path.endsWith('/kpis')){
-      await route.fulfill({json:[{id:'80000000-0000-4000-8000-000000000001',name:'شاخص آزمایشی',code:'SYN-K1',readiness_status:'DEFINED'}]});
+      if(route.request().method()==='PATCH'){
+        expect(role).toBe('ADMIN');
+        expect(new URL(route.request().url()).searchParams.get('updated_at')).toBe('eq.'+fixtureKpi.updated_at);
+        Object.assign(fixtureKpi,route.request().postDataJSON());
+      }
+      await route.fulfill({json:[fixtureKpi]});
       return;
     }
     if(path.endsWith('/rassan_kpi_series')){
@@ -262,4 +268,20 @@ test('KPI registration uses the protected API and the saved history reloads with
   await page.locator('.kpi-form select').first().selectOption({label:'شاخص آزمایشی (SYN-K1)'});
   await page.locator('.kpi-chart-values summary').click();
   await expect(page.getByText(/اندازه‌گیری آزمایشی/)).toBeVisible();
+});
+
+
+test('Admin manually edits a KPI profile while preserving its identity',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.goto('./#/kpis/80000000-0000-4000-8000-000000000001');
+  await page.getByRole('button',{name:'ویرایش شناسنامهٔ شاخص',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'ویرایش شناسنامهٔ شاخص'});
+  await dialog.getByLabel('نام شاخص',{exact:true}).fill('شاخص آزمایشی به‌روزشده');
+  await dialog.getByRole('button',{name:'ذخیره',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'شاخص آزمایشی به‌روزشده',exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'شاخص آزمایشی به‌روزشده',exact:true})).toBeVisible();
 });

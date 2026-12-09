@@ -28,7 +28,8 @@
 - [x] **4b1. Connect Pages OKR and My Objectives to protected persistence.** Read the scoped portfolio, preserve full Viewer reporting, and save administrator edits through the revision-checked API.
 - [x] **4b2. Connect protected Power BI and KPI monitoring reads.** Load only scoped records and suppress the Pages browser-local fallback.
 - [x] **4b3. Persist KPI measurements, revisions and dashboard cards.** Keep legacy measurement IDs and author references. Enforce authorized writes and safe retries on Pages.
-- [ ] **4b4. Transfer and validate the remaining approved functionality.** Adapt the approved layouts, chart modes and geometry, processes and APQC, RACI/DOA, KPI/OKR and Jalali periods, Power BI, Quick Links, Namasaz, guided tours, settings, feedback improvements, and shared account menu to Rassan. Verify desktop and mobile, with Documents in the account menu. Preserve Rassan branding, integrations, and disabled feedback.
+- [x] **4b4. Enable manual KPI profile editing for Admin.** Save protected fields by the existing KPI ID and reject stale edits.
+- [ ] **4b5. Transfer and validate the remaining approved functionality.** Adapt the approved layouts, chart modes and geometry, processes and APQC, RACI/DOA, KPI/OKR and Jalali periods, Power BI, Quick Links, Namasaz, guided tours, settings, feedback improvements, and shared account menu to Rassan. Verify desktop and mobile, with Documents in the account menu. Preserve Rassan branding, integrations, and disabled feedback.
 - [ ] **5. Prepare and validate Rassan services.** Preserve Groq and stage updates to `namayar-groq-test`, including authenticated context and accurate product guidance. Test permission changes and prevent restricted data and personalized history from reaching external LLMs. Rehearse SMTP and secure account provisioning with synthetic accounts. Preserve the current administrator's credentials and require verification for identity changes.
 - [ ] **6. Validate release readiness.** Record TypeScript, production build, backend, PostgreSQL/RLS, Playwright, and visually reviewed desktop and mobile evidence. Label mock and hosted validation. Verify backup, restoration, data preservation, security review, and provisioning readiness. Prepare a Persian release report and staged deployment sequence.
 - [ ] **7. Production deployment and validation.** Obtain release clearance after phase 6. Follow the approved deployment sequence and validate production before marking Rassan upgraded or tagging an official release.
@@ -148,3 +149,8 @@
 
 - `node --test presentation/tests/rassan-browser-export-preflight.test.mjs` passed three synthetic tests. The read-only preflight accepts only Rassan business-data keys, counts exact copies and divergent records by stable identity, and excludes private content from its output. TypeScript passed after bypassing the legacy process relationship overlay in protected Pages.
 - [Export and preflight instructions](rassan-v1.0.2-inventory.md). Migration operators still need authorized browser profiles and a private destination. No browser exports were collected or committed.
+
+### Phase 4b4 — manual KPI profile editing
+
+- Added an Admin form for the existing relational KPI profile. Updates are scoped to the organization and current revision and preserve the record ID, links and measurement history.
+- TypeScript, protected Pages build, 101 unit/backend tests and 11 focused Playwright tests passed. The browser check verified that an Admin edits a KPI by its original ID and reloads the saved profile. The currently approved position and department links were left intact. A dedicated relationship editor remains outside this phase.
