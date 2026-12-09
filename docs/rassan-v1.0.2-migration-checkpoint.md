@@ -299,3 +299,8 @@ Start with phase 1d when the operator can inspect the authorized browser profile
 ### Step 1 / collapsed sidebar version spacing
 
 - Reproduced an overlap between the version label and Namayar while the desktop sidebar was collapsed. Applied the existing desktop footer spacing to the collapsed state. Reviewed the corrected rendered footer at 1280×800, 1366×768, 1440×900 and 1920×1080; the measured gap was 16 px in each view. Added the separation assertion to the existing desktop chart navigation case and verified that assertion locally.
+
+### Step 1 / final fixture synchronization
+
+- Verified chart and workspace tours against the current protected routes. The chart test waits for the asynchronously loaded tour before inspecting each visible spotlight and confirms focus cleanup. The process tour tests temporary expansion and restoration. The chart detail case checks exact KPI and process links against independently derived organizational associations.
+- Visual regression cases cover the current chart panel, compact 44 px catalogue filters, dark and readable dashboard actions, sign-in input sizes, mobile Namayar placement, and Admin forms and validation. The final targeted preflight on the version-spacing build passed all four cases. Full acceptance on that build remains pending.
