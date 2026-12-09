@@ -520,6 +520,80 @@ test('Admin adds a relational RACI row without replacing legacy records',async (
   await expect(raciSection.getByText('فعالیت آزمایشی',{exact:true})).toBeVisible();
 });
 
+test('Admin uses the protected process map to add, edit and remove one relation',async ({page})=>{
+  await mockSession(page);
+  const source='70000000-0000-4000-8000-000000000001';
+  const target='70000000-0000-4000-8000-000000000002';
+  const legacy='70000000-0000-4000-8000-000000000003';
+  const relationId='79000000-0000-4000-8000-000000000001';
+  let scope;
+  const processes=[
+    {id:source,code:'SYN-1',name:'فرآیند اول آزمایشی',kind:'PROCESS'},
+    {id:target,code:'SYN-2',name:'فرآیند دوم آزمایشی',kind:'PROCESS'},
+    {id:legacy,code:'SYN-3',name:'فرآیند سوم آزمایشی',kind:'PROCESS'},
+  ];
+  const preserved={id:'legacy-fixture',source_process_id:source,target_process_id:legacy,relation_type:'RELATED',note:'رابطهٔ پیشین'};
+  let relation;
+  const writes=[];
+  await page.route('**/rest/v1/process_nodes?**',async route=>{
+    const params=new URL(route.request().url()).searchParams;
+    if(params.get('select')==='id'){
+      expect(params.get('kind')).toBe('eq.PROCESS');
+      expect(params.get('id')).toBe(`in.(${source},${target})`);
+      await route.fulfill({json:[{id:source},{id:target}]});
+    }else await route.fulfill({json:processes});
+  });
+  await page.route('**/rest/v1/process_relations?**',async route=>{
+    const request=route.request();
+    const params=new URL(request.url()).searchParams;
+    const method=request.method();
+    if(method==='GET')return route.fulfill({json:relation?[preserved,relation]:[preserved]});
+    expect(request.headers().authorization).toMatch(/^Bearer /);
+    writes.push(method);
+    if(method==='POST'){
+      const payload=request.postDataJSON();
+      expect(payload).toEqual({organization_id:scope,source_process_id:source,target_process_id:target,relation_type:'RELATED',note:'توضیح جدید'});
+      relation={id:relationId,...payload};
+      return route.fulfill({json:relation});
+    }
+    expect(params.get('organization_id')).toBe('eq.'+scope);
+    expect(params.get('id')).toBe('eq.'+relationId);
+    if(method==='PATCH'){
+      relation={...relation,...request.postDataJSON()};
+      return route.fulfill({json:relation});
+    }
+    expect(method).toBe('DELETE');
+    relation=undefined;
+    return route.fulfill({json:[{id:relationId}]});
+  });
+  await page.goto('./#/login');
+  scope=await page.evaluate(()=>window.__PORTAL_CONFIG__.organizationId);
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/process-map');
+  await page.getByRole('button',{name:'تعریف ارتباط',exact:true}).click();
+  const editor=page.getByRole('dialog',{name:'تعریف ارتباط فرآیندها'});
+  await editor.getByLabel('فرآیند مبدأ').selectOption(source);
+  await editor.getByLabel('فرآیند مقصد').selectOption(target);
+  await editor.getByLabel('توضیح ارتباط').fill('توضیح جدید');
+  await editor.getByRole('button',{name:'ذخیره ارتباط'}).click();
+  await expect(editor).toHaveCount(0);
+  await page.reload();
+  await page.locator(`[data-process-id="${source}"]`).click();
+  const details=page.getByRole('dialog',{name:'جزئیات ارتباط‌های فرآیند'});
+  await expect(details.getByText('توضیح جدید',{exact:true})).toBeVisible();
+  await expect(details.getByText('رابطهٔ پیشین',{exact:true})).toBeVisible();
+  await details.getByRole('button',{name:'ویرایش ارتباط با فرآیند دوم آزمایشی'}).click();
+  await editor.getByLabel('توضیح ارتباط').fill('توضیح ویرایش‌شده');
+  await editor.getByRole('button',{name:'ذخیره ارتباط'}).click();
+  await expect(details.getByText('توضیح ویرایش‌شده',{exact:true})).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());
+  await details.getByRole('button',{name:'حذف ارتباط با فرآیند دوم آزمایشی'}).click();
+  await expect(details.getByText('توضیح ویرایش‌شده',{exact:true})).toHaveCount(0);
+  await expect(details.getByText('رابطهٔ پیشین',{exact:true})).toBeVisible();
+  expect(writes).toEqual(['POST','PATCH','DELETE']);
+});
+
 
 test('Admin enrolls a confirmed employee ID without granting immediate access',async ({page})=>{
   await mockSession(page);

@@ -115,9 +115,9 @@ export async function loadLivePages():Promise<Data>{const client=authClient;if(!
 }
 const fieldSets:Record<string,string[]>={'org-units':['name','code','parent_id'],positions:['title','org_unit_id','reports_to_position_id'],persons:['display_name','email','phone','extension','avatar_data_url'],assignments:['person_id','position_id'],organization:['name','display_name','primary_color','logo_data_url'],'training-videos':['process_id','title','external_url'],profiles:['objective','start_event','end_event','inputs','outputs','roles','expected_outcome','notes']};
 export async function mutatePages(path:string,method:string,value?:unknown){if(!authClient)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();if(!identity||(await membershipFor(identity.user.id))?.role!=='ADMIN')throw Error('فقط مدیر تأییدشده اجازهٔ ثبت تغییرات دارد.');
- const[kind,id]=path.split('/'),allowed=fieldSets[kind];if(!allowed)throw Error('عملیات پشتیبانی نمی‌شود.');if(id&&!/^[0-9a-f-]{36}$/i.test(id))throw Error('شناسه معتبر نیست.');const input=value&&typeof value==='object'?value as Record<string,unknown>:{};const clean:Record<string,string|null>={};for(const field of allowed)if(field in input){const v=input[field];if(v!==null&&typeof v!=='string')throw Error('مقدار فیلد معتبر نیست.');if(typeof v==='string'&&v.length>(kind==='profiles'?4000:field==='avatar_data_url'?300000:field==='logo_data_url'?1400000:field==='email'?254:field==='external_url'?2048:150))throw Error('متن بیش از حد مجاز است.');clean[field]=typeof v==='string'?v.trim()||null:null;}
- if(kind==='persons'){if(clean.extension&&!/^[0-9]{1,10}$/.test(clean.extension))throw Error('داخلی باید شامل حداکثر ۱۰ رقم باشد.');if(clean.avatar_data_url&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(clean.avatar_data_url))throw Error('تصویر معتبر نیست.');}
- if(kind==='training-videos'&&method==='POST'){const url=new URL(clean.external_url??'');if(url.protocol!=='https:'||url.username||url.password)throw Error('نشانی ویدئو باید HTTPS و بدون نام کاربری یا رمز باشد.');}
+ const [kind,id]=path.split('/');
+ if(id&&!/^[0-9a-f-]{36}$/i.test(id))throw Error('شناسه معتبر نیست.');
+ const input=value&&typeof value==='object'?value as Record<string,unknown>:{};
  const scope=org();
  if(kind==='relations'){
   const table='process_relations';
@@ -142,6 +142,11 @@ export async function mutatePages(path:string,method:string,value?:unknown){if(!
   }
   throw Error('عملیات ارتباط فرآیندها معتبر نیست.');
  }
+ const allowed=fieldSets[kind];
+ if(!allowed)throw Error('عملیات پشتیبانی نمی‌شود.');
+ const clean:Record<string,string|null>={};for(const field of allowed)if(field in input){const v=input[field];if(v!==null&&typeof v!=='string')throw Error('مقدار فیلد معتبر نیست.');if(typeof v==='string'&&v.length>(kind==='profiles'?4000:field==='avatar_data_url'?300000:field==='logo_data_url'?1400000:field==='email'?254:field==='external_url'?2048:150))throw Error('متن بیش از حد مجاز است.');clean[field]=typeof v==='string'?v.trim()||null:null;}
+ if(kind==='persons'){if(clean.extension&&!/^[0-9]{1,10}$/.test(clean.extension))throw Error('داخلی باید شامل حداکثر ۱۰ رقم باشد.');if(clean.avatar_data_url&&!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(clean.avatar_data_url))throw Error('تصویر معتبر نیست.');}
+ if(kind==='training-videos'&&method==='POST'){const url=new URL(clean.external_url??'');if(url.protocol!=='https:'||url.username||url.password)throw Error('نشانی ویدئو باید HTTPS و بدون نام کاربری یا رمز باشد.');}
  if(kind==='organization'&&method==='PATCH'){const{data,error}=await authClient.from('organizations').update(clean).eq('id',scope).select('id,name,display_name,primary_color,logo_data_url').single();fail(error);return{organization:data};}
  if(kind==='profiles'&&id&&method==='PUT'){const p=await authClient.from('process_nodes').select('id').eq('organization_id',scope).eq('id',id).eq('kind','PROCESS').single();fail(p.error);const{data,error}=await authClient.from('process_profiles').upsert({...clean,organization_id:scope,process_id:id},{onConflict:'process_id'}).select().single();fail(error);return{profile:data};}
  const table=({'training-videos':'process_training_videos','org-units':'org_units',positions:'positions',persons:'persons',assignments:'assignments'}as Record<string,string>)[kind];if(!table)throw Error('عملیات معتبر نیست.');
