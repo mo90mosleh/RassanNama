@@ -27,6 +27,10 @@ async function mockSession(page, role='ADMIN'){
       await route.abort();
     }
   });
+  await page.route('**/functions/v1/rassan-sign-in',async route=>{
+    expect(route.request().postDataJSON()).toEqual({username:'Viewer',password:'synthetic-password'});
+    await route.fulfill({json:{access_token:token,refresh_token:'test-refresh-token'}});
+  });
   await page.route('**/rest/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     expect(route.request().headers().authorization).toBe('Bearer '+token);
@@ -45,8 +49,8 @@ async function mockSession(page, role='ADMIN'){
   return {dataRequests,revoke(){authorized=false;}};
 }
 
-async function submit(page, password='synthetic-password'){
-  await page.getByLabel('ایمیل',{exact:true}).fill('fixture@example.invalid');
+async function submit(page, password='synthetic-password', identifier='fixture@example.invalid'){
+  await page.getByLabel('نام کاربری یا ایمیل',{exact:true}).fill(identifier);
   await page.getByLabel('رمز عبور',{exact:true}).fill(password);
   await page.getByRole('button',{name:'ورود',exact:true}).click();
 }
@@ -79,10 +83,10 @@ test('Admin session with a revoked membership is gated before any organizational
   expect(mock.dataRequests).toHaveLength(loaded);
 });
 
-test('signed-in Viewer sees the authenticated chart but cannot open settings',async ({page})=>{
+test('Viewer can sign in with a username and see the chart but cannot open settings',async ({page})=>{
   await mockSession(page,'VIEWER');
   await page.goto('./#/login');
-  await submit(page);
+  await submit(page,'synthetic-password','Viewer');
   await expect(page.locator('.app')).toBeVisible();
   await page.goto('./#/settings');
   await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();

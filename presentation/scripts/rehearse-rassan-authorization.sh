@@ -31,3 +31,6 @@ sql < tests/rassan-scope-legacy.sql
 sql < supabase/migrations/20261209065601_rassan_organizational_scope.sql
 sql < tests/rassan-organizational-scope.sql
 printf '%s\n' 'Rassan organizational read, write and position scope assertions passed.'
+sql < supabase/migrations/20261209070017_rassan_username_rate_limit.sql
+sql < tests/rassan-username-rate-limit.sql
+printf '%s\n' 'Rassan username sign-in rate limit assertions passed.'

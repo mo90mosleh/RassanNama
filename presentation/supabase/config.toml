@@ -1,0 +1,6 @@
+project_id = "rassan-nama"
+
+[functions.rassan-sign-in]
+# A session does not yet exist at sign-in. The handler checks the origin,
+# applies its database attempt limit and delegates credentials to Supabase Auth.
+verify_jwt = false
