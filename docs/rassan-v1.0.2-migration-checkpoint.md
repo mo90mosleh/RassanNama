@@ -68,3 +68,8 @@
 - [Inventory and private browser export procedure](rassan-v1.0.2-inventory.md). Checked the storage prefixes against their implementations. The published procedure is read-only and limits export to the relevant KPI, OKR and process-relationship keys.
 - Catalog-only queries inspected 25 public relations, 65 public policies and 79 browser-role grants. RLS was enabled on the reviewed relations. Verified the current Auth enrollment trigger and the continued presence of legacy policies and browser grants. The source-to-target mapping uses the pinned trees and preserves Rassan paths and integrations.
 - Continue phase 1d when an authorized operator can check the actual browser profiles, existing administrator sign-in and external providers. Customer-side checks remain required for review readiness. Development can continue with synthetic records and read-only evidence.
+
+### Phase 2b — backup and rollback procedure prepared
+
+- [Protected backup and restore runbook](rassan-v1.0.2-backup-restore.md) records the recovery manifest, isolated restore, separate provider and browser artifacts, comparison and rollback steps. It reuses the validated synthetic rehearsal from phase 2a.
+- Phase 2b remains open pending a customer-authorized restricted backup, supported target restoration and preservation evidence, reconciliation using the authorized browser exports, and the rollback rehearsal against the actual candidate.
