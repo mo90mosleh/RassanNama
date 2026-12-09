@@ -535,6 +535,58 @@ test('Admin enrolls a confirmed employee ID without granting immediate access',a
   await expect(page.getByRole('row',{name:/fixture.employee/})).toContainText('غیرفعال');
 });
 
+test('Admin Settings tour follows live account, position and SMTP controls',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/settings');
+  await expect(page.locator('#mail-settings-guide')).toBeVisible();
+  await page.getByRole('button',{name:'راهنمای این صفحه',exact:true}).click();
+  const tour=page.locator('.guided-tour');
+  for(const title of ['هویت سازمان','دسترسی حساب‌ها','دسترسی سمت‌ها','تنظیمات ایمیل و SMTP']){
+    await expect(tour.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    if(title!=='تنظیمات ایمیل و SMTP')await tour.getByRole('button',{name:'بعدی',exact:true}).click();
+  }
+  await expect.poll(async()=>{
+    const spotlight=await tour.locator('.tour-spotlight').boundingBox();
+    const target=await page.locator('#mail-settings-guide').boundingBox();
+    return spotlight&&target?Math.abs(spotlight.y-target.y):Infinity;
+  }).toBeLessThan(10);
+  if(process.env.RASSAN_VISUAL_DIR){
+    await page.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-tour-admin.png',animations:'disabled'});
+  }
+  await page.keyboard.press('Escape');
+  await expect(tour).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'راهنمای این صفحه',exact:true})).toBeFocused();
+});
+
+test('mobile Viewer tour highlights the available account menu and excludes Admin instructions',async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await mockSession(page,'VIEWER');
+  await page.goto('./#/login');
+  await submit(page,'synthetic-password','Viewer');
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/settings');
+  await expect(page.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'حساب و بخش‌های بیشتر',exact:true}).click();
+  await page.getByRole('button',{name:'راهنمای همین صفحه',exact:true}).click();
+  const tour=page.locator('.guided-tour');
+  await expect(tour.getByRole('heading',{name:'حساب کاربری',exact:true})).toBeVisible();
+  await expect(tour.getByText(/مستندات/)).toBeVisible();
+  await expect.poll(async()=> (await tour.locator('.tour-spotlight').boundingBox())?.height??0).toBeGreaterThan(20);
+  if(process.env.RASSAN_VISUAL_DIR){
+    await page.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-tour-viewer-mobile.png',animations:'disabled'});
+  }
+  await tour.getByRole('button',{name:'بعدی',exact:true}).click();
+  await expect(tour.getByRole('heading',{name:'بازگشت',exact:true})).toBeVisible();
+  await tour.getByRole('button',{name:'بعدی',exact:true}).click();
+  await expect(tour.getByRole('heading',{name:'ناوبری پایین',exact:true})).toBeVisible();
+  await tour.getByRole('button',{name:'پایان راهنما',exact:true}).click();
+  await expect(tour).toHaveCount(0);
+});
+
 test('Viewer chart keeps the person name and orthogonal connections in both position directions',async ({page})=>{
   await mockSession(page,'VIEWER');
   const unitId='50000000-0000-4000-8000-000000000001';

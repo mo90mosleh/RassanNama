@@ -26,7 +26,7 @@ export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:st
 
   return <>
     <Heading title="ورود به نما" description="برای دسترسی به اطلاعات سازمان وارد شوید."/>
-    <section className="panel settings-panel">
+    <section className="panel settings-panel" data-tour="portal-login">
       <form onSubmit={submit}>
         <label>نام کاربری یا ایمیل<input name="identifier" type="text" dir="ltr" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false}/></label>
         <label>رمز عبور<input name="password" type="password" dir="ltr" required maxLength={128} autoComplete="current-password"/></label>

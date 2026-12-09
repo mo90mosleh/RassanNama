@@ -46,7 +46,7 @@ export function MailSettings(){
 
   const settings=state?.settings??defaults;
   return <details className="panel padded">
-    <summary>تنظیمات ایمیل و SMTP</summary>
+    <summary id="mail-settings-guide">تنظیمات ایمیل و SMTP</summary>
     {error&&<p role="alert">{error}</p>}
     {message&&<p role="status">{message}</p>}
     {state&&<>

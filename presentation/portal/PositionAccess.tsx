@@ -50,7 +50,7 @@ export function PositionAccess({data}:{data:Data}){
   }
 
   return <details className="panel padded">
-    <summary>دسترسی سمت‌ها</summary>
+    <summary id="position-access-guide">دسترسی سمت‌ها</summary>
     <label>سمت سازمانی<select aria-label="سمت برای تنظیم دسترسی" value={position} disabled={busy}
       onChange={event=>{setOriginal(null);setDraft(null);setError('');setMessage('');setPosition(event.target.value);}}>
       <option value="">انتخاب سمت</option>
