@@ -66,6 +66,11 @@ sql < supabase/migrations/20261209073726_rassan_position_access_administration.s
 sql < tests/rassan-position-access-administration.sql
 printf '%s\n' 'Rassan position scope and personal administrator delegation assertions passed.'
 
+sql < supabase/migrations/20261209113957_rassan_apqc_classifications.sql
+sql < tests/rassan-apqc-classifications.sql
+printf '%s\n' 'Rassan APQC, RACI and DOA role assertions passed.'
+
+
 if [[ "${1:-}" == "--restore" ]]; then
   umask 077
   restore_files="$(mktemp -d)"

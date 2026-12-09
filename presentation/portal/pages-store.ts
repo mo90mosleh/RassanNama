@@ -1,6 +1,7 @@
+import {mapRelationalGovernance,type RelationalRaci,type RelationalDoa} from './process-governance';
 import type {Card} from './kpi-monitoring-storage';
 import type {PowerBiReport} from './PowerBiReports';
-import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,KPI,Role,PortalAuthorization,PortalKpiMeasurement,PositionResponsibility}from'./types';
+import{authClient,verifiedSession,AuthenticationRequired}from'./auth';import type{Data,KPI,Role,PortalAuthorization,PortalKpiMeasurement}from'./types';
 import {createOkrPatch,decodePortalOkr,type PortalOkr} from './okr/portfolio-storage';
 import type {OkrPortfolio} from './okr/model';
 const config=window.__PORTAL_CONFIG__;
@@ -61,6 +62,25 @@ export async function savePortalKpiProfile(orgId:string,before:KPI,patch:KpiProf
  fail(error);
  if(data?.length!==1)throw Error('شناسنامه تغییر کرده یا دسترسی شما معتبر نیست. صفحه را دوباره بار کنید.');
 }
+export async function savePortalApqc(orgId:string,processId:string,code:string){
+ if(!authClient)throw new AuthenticationRequired();
+ const table=authClient.from('process_apqc_classifications');
+ const request=code?table.upsert({organization_id:orgId,process_id:processId,apqc_code:code},{onConflict:'organization_id,process_id'}):
+  table.delete().eq('organization_id',orgId).eq('process_id',processId);
+ const{error}=await request.abortSignal(AbortSignal.timeout(12000)).retry(false);
+ fail(error);
+}
+
+export async function savePortalGovernance(orgId:string,processId:string,section:'raci'|'doa',id:string,fields:Record<string,string|null>|null){
+ if(!authClient)throw new AuthenticationRequired();
+ const table=authClient.from(section==='raci'?'raci_rows':'authority_rows');
+ const request=fields===null?table.delete().eq('organization_id',orgId).eq('process_id',processId).eq('id',id):
+  id?table.update(fields).eq('organization_id',orgId).eq('process_id',processId).eq('id',id):
+  table.insert({...fields,organization_id:orgId,process_id:processId});
+ const{data,error}=await request.select('id').abortSignal(AbortSignal.timeout(12000)).retry(false);
+ fail(error);
+ if(data?.length!==1)throw Error('ردیف تغییر کرده یا دسترسی شما معتبر نیست.');
+}
 export async function loadLivePages():Promise<Data>{const client=authClient;if(!client)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();
  if(!identity)throw new AuthenticationRequired();
  const membership=await membershipFor(identity.user.id);
@@ -78,19 +98,20 @@ export async function loadLivePages():Promise<Data>{const client=authClient;if(!
  const authorization=accessResult.data as PortalAuthorization;
  const okr=decodePortalOkr(okrResult.data);
  if(!organizations.length)throw new AuthenticationRequired('دسترسی به سازمان در این نشست معتبر نیست.');
- const [persons,assignments,powerBiReports,kpiSeries,dashboardCards,raci,authority]=await Promise.all([
+ const [persons,assignments,powerBiReports,kpiSeries,dashboardCards,raci,authority,apqc]=await Promise.all([
   get<NonNullable<Data['persons']>[number]>('persons'),
   get<NonNullable<Data['assignments']>[number]>('assignments'),
   authorization.powerBi?get<PowerBiReport>('power_bi_reports','id,name,embed,guide,area,description'):Promise.resolve([]),
   client.rpc('rassan_kpi_series',{p_org:org()}).abortSignal(AbortSignal.timeout(12000)).retry(false),
   get<Omit<Card,'kpiId'|'theme'>&{kpi_id:string;theme:Card['theme']|null}>('kpi_dashboard_cards','id,kpi_id,kind,theme,labels'),
-  personId?get<PositionResponsibility>('raci_rows','process_id,role_label_or_position_id'):Promise.resolve([]),
-  personId?get<PositionResponsibility>('authority_rows','process_id,role_label_or_position_id'):Promise.resolve([]),
+  get<RelationalRaci>('raci_rows','id,process_id,activity_label,role_label_or_position_id,raci_type,note'),
+  get<RelationalDoa>('authority_rows','id,process_id,decision_subject,role_label_or_position_id,authority_type,limit_or_condition,notes'),
+  get<{process_id:string;apqc_code:string}>('process_apqc_classifications','process_id,apqc_code'),
  ]);
  fail(kpiSeries.error);
  const kpiMeasurements=(kpiSeries.data??[]) as PortalKpiMeasurement[];
  const kpiDashboardCards=dashboardCards.map(({id,kpi_id,kind,theme,labels})=>({id,kpiId:kpi_id,kind,theme:theme??undefined,labels}));
- return{authorization,okr,responsibilities:[...raci,...authority],powerBiReports,kpiMeasurements,kpiDashboardCards,organization:organizations[0],units:[...units].sort((a,b)=>a.sort_order-b.sort_order),nodes:[...nodes].sort((a,b)=>(a.code??'').localeCompare(b.code??'')),profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks,persons,assignments,user:{id:identity.user.id,personId,name:role==='ADMIN'?'مدیر سازمان':role==='VIEWER'?'مشاهده‌گر':'کاربر واردشده',email:identity.user.email??'',role},dataSource:'live'}as Data;
+ return{authorization,okr,governance:mapRelationalGovernance(nodes,raci,authority,apqc),governanceRows:{raci,doa:authority},responsibilities:[...raci,...authority],powerBiReports,kpiMeasurements,kpiDashboardCards,organization:organizations[0],units:[...units].sort((a,b)=>a.sort_order-b.sort_order),nodes:[...nodes].sort((a,b)=>(a.code??'').localeCompare(b.code??'')),profiles,kpis,links,documents,references,relations,requirements,trainingVideos,positions,kpiOrgLinks,persons,assignments,user:{id:identity.user.id,personId,name:role==='ADMIN'?'مدیر سازمان':role==='VIEWER'?'مشاهده‌گر':'کاربر واردشده',email:identity.user.email??'',role},dataSource:'live'}as Data;
 }
 const fieldSets:Record<string,string[]>={'org-units':['name','code','parent_id'],positions:['title','org_unit_id','reports_to_position_id'],persons:['display_name','email','phone','extension','avatar_data_url'],assignments:['person_id','position_id'],organization:['name','display_name','primary_color','logo_data_url'],'training-videos':['process_id','title','external_url'],profiles:['objective','start_event','end_event','inputs','outputs','roles','expected_outcome','notes']};
 export async function mutatePages(path:string,method:string,value?:unknown){if(!authClient)throw Error('ورود پیکربندی نشده است.');const identity=await verifiedSession();if(!identity||(await membershipFor(identity.user.id))?.role!=='ADMIN')throw Error('فقط مدیر تأییدشده اجازهٔ ثبت تغییرات دارد.');

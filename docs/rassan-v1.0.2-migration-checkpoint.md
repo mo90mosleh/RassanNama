@@ -34,7 +34,8 @@
 - [x] **4b3. Persist KPI measurements, revisions and dashboard cards.** Keep legacy measurement IDs and author references. Enforce authorized writes and safe retries on Pages.
 - [x] **4b4. Enable manual KPI profile editing for Admin.** Save protected fields by the existing KPI ID and reject stale edits.
 - [x] **4b5. Adapt the portal viewport and verify a synthetic desktop/mobile dashboard.**
-- [ ] **4b6. Transfer and validate the remaining approved functionality.** Adapt the approved layouts, chart modes and geometry, processes and APQC, RACI/DOA, KPI/OKR and Jalali periods, Power BI, Quick Links, Namasaz, guided tours, settings, feedback improvements, and shared account menu to Rassan. Verify desktop and mobile, with Documents in the account menu. Preserve Rassan branding, integrations, and disabled feedback.
+- [x] **4b6. Connect authoritative APQC, RACI and DOA to protected process profiles.**
+- [ ] **4b7. Transfer and validate the remaining approved functionality.** Adapt the approved layouts, chart modes and geometry, processes and APQC, RACI/DOA, KPI/OKR and Jalali periods, Power BI, Quick Links, Namasaz, guided tours, settings, feedback improvements, and shared account menu to Rassan. Verify desktop and mobile, with Documents in the account menu. Preserve Rassan branding, integrations, and disabled feedback.
 - [x] **5a. Prepare scoped Namayar and the Groq privacy boundary.** Keep employee answers within the protected portal and restrict the staged external provider to fixed public prompts after membership verification.
 - [x] **5b1. Stage protected SMTP settings and test operations.** Store encrypted credentials and keep the profile disabled pending verified test delivery.
 - [ ] **5b2. Complete remaining Rassan service and provider validation.** Preserve Groq and stage updates to `namayar-groq-test`, including authenticated context and accurate product guidance. Test permission changes and prevent restricted data and personalized history from reaching external LLMs. Rehearse SMTP and secure account provisioning with synthetic accounts. Preserve the current administrator's credentials and require verification for identity changes.
@@ -199,3 +200,9 @@
 
 - Admin can manage the five supplemental position permissions and explicit process visibility from Settings. The write is transactional and checks the previous scope before changing grants. Dedicated Viewer cannot be promoted. Personal promotion retains the person reference and requires a fresh session.
 - Local PostgreSQL verified Viewer denial, stale-write rejection, atomic updates, effective employee permissions, and personal identity preservation. The candidate backup/restore rehearsal also passed with these changes. TypeScript, Pages build, 108 unit/backend tests and 17 protected Playwright cases passed.
+
+### Phase 4b6 — relational process governance
+
+- Protected Pages reads existing RACI and DOA rows through database policies and exposes row-scoped administrator edits. Legacy textual role labels are retained; no sample records are inserted. The additive APQC table supplies approved classifications without overwriting process identities or profiles.
+- TypeScript, Pages build and 108 unit/backend tests passed. PostgreSQL verified protected Viewer reads and mutation denial and Admin classification of processes, followed by the synthetic restore rehearsal. The focused affected Playwright cases verified Viewer read access and an Admin RACI insertion without replacing the existing record.
+- The authorized Rassan APQC mapping and any documented governance imports still require customer-side reconciliation.

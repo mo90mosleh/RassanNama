@@ -1,7 +1,7 @@
 import type {Card} from './kpi-monitoring-storage';
 import type {PowerBiReport} from './PowerBiReports';
 import type {PortalOkr} from './okr/portfolio-storage';
-import type {Governance} from './process-governance';
+import type {Governance,RelationalRaci,RelationalDoa} from './process-governance';
 export type Role='ADMIN'|'EDITOR'|'VIEWER'|'EMPLOYEE';
 export type Org={id:string;name:string;display_name:string;primary_color:string;logo_data_url:string|null};
 export type Unit={id:string;name:string;parent_id:string|null;code:string|null;sort_order:number};
@@ -18,6 +18,6 @@ export type KPIOrgLink={kpi_id:string;org_unit_id:string|null;position_id:string
 export type PortalAuthorization={fullOkr:boolean;powerBi:boolean;orgCurrentObjectives:boolean;departmentIds:string[]};
 export type PortalKpiMeasurement={measurement_id:string;period_start:string;kpi_id:string;period_end:string;actual_value:number;note:string|null;created_at:string};
 export type PositionResponsibility={process_id:string;role_label_or_position_id:string|null};
-export type Data={responsibilities?:PositionResponsibility[];kpiDashboardCards?:Card[];powerBiReports?:PowerBiReport[];kpiMeasurements?:PortalKpiMeasurement[];authorization?:PortalAuthorization;okr?:PortalOkr;governance?:Record<string, Governance>;kpiOrgLinks?:KPIOrgLink[];trainingVideos?:TrainingVideo[];dataSource?:'live'|'snapshot';syncWarning?:string;organization:Org;units:Unit[];positions:Position[];persons:Person[];assignments:Assignment[];nodes:Process[];profiles:Profile[];kpis:KPI[];links:{process_id:string;kpi_id:string}[];documents:{id:string;title:string;process_id?:string;doc_type?:string;external_url?:string;content_status?:string}[];references?:{process_id:string;system_name:string;workflow_name:string;main_steps:string;control_question:string}[];relations?:ProcessRelation[];requirements?:{kpi_id:string;required_for:string;field_or_event_name:string;availability_note:string}[];user:{id?:string;personId?:string;name:string;email:string;role:Role};};
+export type Data={governanceRows?:{raci:RelationalRaci[];doa:RelationalDoa[]};responsibilities?:PositionResponsibility[];kpiDashboardCards?:Card[];powerBiReports?:PowerBiReport[];kpiMeasurements?:PortalKpiMeasurement[];authorization?:PortalAuthorization;okr?:PortalOkr;governance?:Record<string, Governance>;kpiOrgLinks?:KPIOrgLink[];trainingVideos?:TrainingVideo[];dataSource?:'live'|'snapshot';syncWarning?:string;organization:Org;units:Unit[];positions:Position[];persons:Person[];assignments:Assignment[];nodes:Process[];profiles:Profile[];kpis:KPI[];links:{process_id:string;kpi_id:string}[];documents:{id:string;title:string;process_id?:string;doc_type?:string;external_url?:string;content_status?:string}[];references?:{process_id:string;system_name:string;workflow_name:string;main_steps:string;control_question:string}[];relations?:ProcessRelation[];requirements?:{kpi_id:string;required_for:string;field_or_event_name:string;availability_note:string}[];user:{id?:string;personId?:string;name:string;email:string;role:Role};};
 export type Config={demoManagement?:boolean;feedbackEnabled?:boolean;mode:'public'|'private';adminUrl:string;authEnabled?:boolean;organizationId?:string;url?:string;publishableKey?:string};
 declare global{interface Window{__PORTAL_CONFIG__:Config;__ORGDEMO_HASH_ROUTING__?:boolean}}

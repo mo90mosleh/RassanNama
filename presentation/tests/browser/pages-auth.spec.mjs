@@ -14,6 +14,8 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
   let revision='fixture-revision';
   let viewerActive=true;
   const measurements=[];
+  const processId='70000000-0000-4000-8000-000000000001';
+  const raci=[{id:'fixture-raci',process_id:processId,activity_label:'فعالیت آزمایشی',role_label_or_position_id:'سمت قدیمی آزمایشی',raci_type:'C',note:'یادداشت آزمایشی'}];
   let positionScope={permissions:[],processes:[]};
   const fixtureKpi={id:'80000000-0000-4000-8000-000000000001',name:'شاخص آزمایشی',code:'SYN-K1',readiness_status:'DEFINED',updated_at:'2026-01-01T00:00:00Z'};
   await page.route('**/auth/v1/**',async route=>{
@@ -74,6 +76,24 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     }
     if(path.endsWith('/rassan_access_context')){
       await route.fulfill({json:{fullOkr:role!=='EMPLOYEE',powerBi:role!=='EMPLOYEE',orgCurrentObjectives:role!=='EMPLOYEE',departmentIds:['50000000-0000-4000-8000-000000000001']}});
+      return;
+    }
+    if(path.endsWith('/process_nodes')){
+      await route.fulfill({json:[{id:processId,name:'فرآیند آزمایشی',code:'SYN-P',kind:'PROCESS',parent_id:null}]});
+      return;
+    }
+    if(path.endsWith('/process_apqc_classifications')){
+      await route.fulfill({json:[{process_id:processId,apqc_code:'3.1.1'}]});
+      return;
+    }
+    if(path.endsWith('/raci_rows')){
+      if(route.request().method()==='POST'){
+        expect(role).toBe('ADMIN');
+        const input=route.request().postDataJSON();
+        expect(input.process_id).toBe(processId);
+        raci.push({id:'fixture-added-raci',...input});
+      }
+      await route.fulfill({json:route.request().method()==='POST'?[{id:'fixture-added-raci'}]:raci});
       return;
     }
     if(path.endsWith('/positions')&&role==='ADMIN'){
@@ -422,4 +442,34 @@ test('Admin saves and reloads an additional permission for a specific position',
   await page.locator('summary').filter({hasText:'دسترسی سمت‌ها'}).click();
   await position.selectOption('60000000-0000-4000-8000-000000000001');
   await expect(grant).toBeChecked();
+});
+
+
+test('Viewer reads verified APQC and RACI records without seeing editing actions',async ({page})=>{
+  await mockSession(page,'VIEWER');
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/processes/70000000-0000-4000-8000-000000000001');
+  await page.locator('summary').filter({hasText:'طبقه‌بندی APQC'}).click();
+  await expect(page.locator('details[data-section=apqc]').getByText('3.1.1',{exact:true})).toBeVisible();
+  await page.locator('summary').filter({hasText:'ماتریس مسئولیت‌ها (RACI)'}).click();
+  await expect(page.getByText('فعالیت آزمایشی',{exact:true})).toBeVisible();
+  await expect(page.getByText(/سمت قدیمی آزمایشی/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'افزودن ردیف',exact:true})).toHaveCount(0);
+});
+
+test('Admin adds a relational RACI row without replacing legacy records',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/processes/70000000-0000-4000-8000-000000000001');
+  const raciSection=page.locator('details[data-section=raci]');
+  await raciSection.locator('summary').click();
+  await raciSection.getByRole('button',{name:'افزودن ردیف',exact:true}).click();
+  await raciSection.getByLabel('فعالیت',{exact:true}).fill('فعالیت دوم آزمایشی');
+  await raciSection.getByRole('button',{name:'ذخیرهٔ ردیف',exact:true}).click();
+  await expect(raciSection.getByText('فعالیت دوم آزمایشی',{exact:true})).toBeVisible();
+  await expect(raciSection.getByText('فعالیت آزمایشی',{exact:true})).toBeVisible();
 });

@@ -1,3 +1,4 @@
+import {RelationalGovernance} from './RelationalGovernance';
 import apqcFa from './apqc-fa.json';
 import {ApqcExplorer} from './ApqcExplorer';
 import {apqcByCode} from './apqc-reference';
@@ -24,7 +25,7 @@ function PositionOptions({data}: {data: Data}) {
 export function GovernanceOverview({data, section, controls}: {data: Data; section: GovernanceSection; controls?: HTMLElement|null}) {
   const [position, setPosition] = useState('');
   const processes = data.nodes.filter(node => node.kind === 'PROCESS');
-  const title = (id: string) => data.positions.find(item => item.id === id)?.title ?? '—';
+  const title = (id: string) => data.positions.find(item => item.id === id)?.title ?? (id||'—');
   const processLink = (id: string, name: string) => <Link to={'/processes/' + id}>{name}</Link>;
   const raci = processes.flatMap(process => (data.governance?.[process.id]?.raci ?? [])
     .filter(row => !position || row.roles[position]).map(row => ({process, row})));
@@ -52,7 +53,12 @@ export function GovernanceOverview({data, section, controls}: {data: Data; secti
 const newRaci: RaciRow = {id: '', activity: '', roles: {}};
 const newDoa: DoaRow = {id: '', decision: '', position: '', condition: '', limit: '', escalation: ''};
 
-export function ProcessGovernance({data, id, section, refresh}: {
+type GovernanceProps={data:Data;id:string;section:GovernanceSection;refresh:()=>Promise<void>};
+export function ProcessGovernance(props:GovernanceProps){
+  return props.data.authorization?<RelationalGovernance {...props}/>:<LegacyProcessGovernance {...props}/>;
+}
+
+function LegacyProcessGovernance({data, id, section, refresh}: {
   data: Data; id: string; section: GovernanceSection; refresh: () => Promise<void>;
 }) {
   const record = data.governance?.[id] ?? emptyGovernance;
