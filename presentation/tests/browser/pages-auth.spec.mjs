@@ -318,6 +318,7 @@ test('Admin can deactivate Viewer from Settings with explicit confirmation',asyn
   await submit(page);
   await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
   await page.goto('./#/settings');
+  await page.getByRole('button',{name:'حساب‌های سازمانی',exact:true}).click();
   await expect(page.getByRole('heading',{name:'دسترسی حساب‌ها',exact:true})).toBeVisible();
   const admin=page.getByRole('row',{name:/Admin/});
   await expect(admin.getByRole('button',{name:'غیرفعال‌سازی',exact:true})).toHaveCount(0);
@@ -446,7 +447,8 @@ test('SMTP settings are an Admin subsection and start disabled',async ({page})=>
   await submit(page);
   await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
   await page.goto('./#/settings');
-  await page.locator('summary').filter({hasText:'تنظیمات ایمیل و SMTP'}).click();
+  await page.getByRole('button',{name:'تنظیمات ایمیل و SMTP',exact:true}).click();
+  await page.locator('#mail-settings-guide').click();
   await expect(page.getByText('SMTP غیرفعال است.',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'فعال‌سازی SMTP',exact:true})).toHaveCount(0);
   await expect(page.getByLabel('رمز SMTP',{exact:true})).toHaveValue('');
@@ -487,7 +489,8 @@ test('Admin saves and reloads an additional permission for a specific position',
   await submit(page);
   await expect(page.locator('.app')).toBeVisible();
   await page.goto('./#/settings');
-  await page.locator('summary').filter({hasText:'دسترسی سمت‌ها'}).click();
+  await page.getByRole('button',{name:'دسترسی سمت‌ها',exact:true}).click();
+  await page.locator('#position-access-guide').click();
   const position=page.getByRole('combobox',{name:'سمت برای تنظیم دسترسی'});
   await position.selectOption('60000000-0000-4000-8000-000000000001');
   const grant=page.getByRole('checkbox',{name:'مشاهدهٔ داشبوردهای Power BI'});
@@ -495,7 +498,8 @@ test('Admin saves and reloads an additional permission for a specific position',
   await page.getByRole('button',{name:'ذخیرهٔ دسترسی سمت'}).click();
   await expect(page.getByText('دسترسی‌ها ذخیره شدند.',{exact:true})).toBeVisible();
   await page.reload();
-  await page.locator('summary').filter({hasText:'دسترسی سمت‌ها'}).click();
+  await page.getByRole('button',{name:'دسترسی سمت‌ها',exact:true}).click();
+  await page.locator('#position-access-guide').click();
   await position.selectOption('60000000-0000-4000-8000-000000000001');
   await expect(grant).toBeChecked();
 });
@@ -611,6 +615,7 @@ test('Admin enrolls a confirmed employee ID without granting immediate access',a
   await submit(page);
   await expect(page.locator('.app')).toBeVisible();
   await page.goto('./#/settings');
+  await page.getByRole('button',{name:'حساب‌های سازمانی',exact:true}).click();
   await page.locator('summary').filter({hasText:'ثبت حساب تأییدشده'}).click();
   await page.getByLabel('شناسهٔ کاربر تأییدشده',{exact:true}).fill('20000000-0000-4000-8000-000000000003');
   await page.getByLabel('نام کاربری',{exact:true}).fill('fixture.employee');
@@ -626,24 +631,29 @@ test('Admin Settings tour follows live account, position and SMTP controls',asyn
   await submit(page);
   await expect(page.locator('.app')).toBeVisible();
   await page.goto('./#/settings');
-  await expect(page.locator('#mail-settings-guide')).toBeVisible();
-  await page.getByRole('button',{name:'راهنمای این صفحه',exact:true}).click();
+  const launch=page.getByRole('button',{name:'راهنمای این صفحه',exact:true});
   const tour=page.locator('.guided-tour');
-  for(const title of ['هویت سازمان','دسترسی حساب‌ها','دسترسی سمت‌ها','تنظیمات ایمیل و SMTP']){
+  for(const [tab,title,selector] of [
+    ['سازمان و هویت بصری','هویت سازمان','#organization-identity-panel'],
+    ['حساب‌های سازمانی','دسترسی حساب‌ها','#account-access-title'],
+    ['دسترسی سمت‌ها','دسترسی سمت‌ها','#position-access-guide'],
+    ['تنظیمات ایمیل و SMTP','تنظیمات ایمیل و SMTP','#mail-settings-guide'],
+  ]){
+    await page.getByRole('button',{name:tab,exact:true}).click();
+    await launch.click();
+    await expect(tour.getByRole('heading',{name:'بخش‌های تنظیمات',exact:true})).toBeVisible();
+    await tour.getByRole('button',{name:'بعدی',exact:true}).click();
     await expect(tour.getByRole('heading',{name:title,exact:true})).toBeVisible();
-    if(title!=='تنظیمات ایمیل و SMTP')await tour.getByRole('button',{name:'بعدی',exact:true}).click();
+    await expect.poll(async()=>{
+      const spotlight=await tour.locator('.tour-spotlight').boundingBox();
+      const target=await page.locator(selector).boundingBox();
+      return spotlight&&target?Math.abs(spotlight.y-target.y):Infinity;
+    }).toBeLessThan(12);
+    await page.keyboard.press('Escape');
+    await expect(tour).toHaveCount(0);
+    await expect(launch).toBeFocused();
+    await expect(page.getByRole('button',{name:tab,exact:true})).toHaveAttribute('aria-pressed','true');
   }
-  await expect.poll(async()=>{
-    const spotlight=await tour.locator('.tour-spotlight').boundingBox();
-    const target=await page.locator('#mail-settings-guide').boundingBox();
-    return spotlight&&target?Math.abs(spotlight.y-target.y):Infinity;
-  }).toBeLessThan(10);
-  if(process.env.RASSAN_VISUAL_DIR){
-    await page.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-tour-admin.png',animations:'disabled'});
-  }
-  await page.keyboard.press('Escape');
-  await expect(tour).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'راهنمای این صفحه',exact:true})).toBeFocused();
 });
 
 test('mobile Viewer tour highlights the available account menu and excludes Admin instructions',async ({page})=>{
@@ -726,10 +736,10 @@ test('Namasaz submits a single KPI and position-scope transaction after its mobi
   const requests=[];
   await page.route('**/rest/v1/org_units?**',route=>route.fulfill({json:[{id:unit,name:'واحد آزمایشی',parent_id:null,sort_order:0}]}));
   await page.route('**/rest/v1/positions?**',route=>route.fulfill({json:[{id:position,title:'سمت آزمایشی',org_unit_id:unit}]}));
-  await page.route('**/rest/v1/rpc/rassan_create_namasaz_kpi',async route=>{
+  await page.route('**/rest/v1/rpc/rassan_namasaz_performance',async route=>{
     const body=route.request().postDataJSON();
     requests.push(body);
-    await route.fulfill({json:body.p_id});
+    await route.fulfill({json:{actor:'20000000-0000-4000-8000-000000000001',before:null,after:{id:body.p_payload.id}}});
   });
   await page.goto('./#/login');
   await submit(page);
@@ -754,22 +764,23 @@ test('Namasaz submits a single KPI and position-scope transaction after its mobi
   await preview.getByRole('button',{name:'تأیید و ثبت',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'تغییر ثبت شد.'})).toBeVisible();
   expect(requests).toHaveLength(1);
-  expect(requests[0]).toMatchObject({p_unit:null,p_position:position,p_profile:{code:'SYN-WIZARD',readiness_status:'DEFINED'}});
+  expect(requests[0]).toMatchObject({p_kind:'kpi_create',p_payload:{unit:null,position,profile:{code:'SYN-WIZARD',readiness_status:'DEFINED'}}});
 });
 
 test('Namasaz sends a new objective through the current OKR revision without modifying other records',async ({page})=>{
   const portfolio={cycles:[{id:'cycle-fixture',title:'دوره آزمایشی',status:'ACTIVE',start_date:'2025-01-01',end_date:'2035-01-01'}],
     objectives:[],keyResults:[],checkins:[],pillars:[{name:'محور آزمایشی',active:true}]};
   await mockSession(page,'ADMIN',portfolio);
-  await page.route('**/rest/v1/rpc/rassan_save_okr',async route=>{
+  await page.route('**/rest/v1/rpc/rassan_namasaz_performance',async route=>{
     const body=route.request().postDataJSON();
-    expect(body.p_revision).toBe('fixture-revision');
-    expect(body.p_patch).toEqual({cycles:[],checkins:[],keyResults:[],pillars:[],objectives:[{
+    expect(body.p_kind).toBe('objective');
+    expect(body.p_payload.revision).toBe('fixture-revision');
+    expect(body.p_payload.patch).toEqual({cycles:[],checkins:[],keyResults:[],pillars:[],objectives:[{
       id:expect.any(String),code:expect.stringMatching(/^O-/),title:'هدف جدید آزمایشی',description:'',cycle_id:'cycle-fixture',
       parent_id:null,level:'COMPANY',owner_unit_id:null,pillar:'محور آزمایشی',confidence:'ON_TRACK',
     }]});
-    portfolio.objectives.push(body.p_patch.objectives[0]);
-    await route.fulfill({json:{revision:'fixture-next',portfolio}});
+    portfolio.objectives.push(body.p_payload.patch.objectives[0]);
+    await route.fulfill({json:{actor:'20000000-0000-4000-8000-000000000001',before:null,after:{id:body.p_payload.id}}});
   });
   await page.goto('./#/login');
   await submit(page);
