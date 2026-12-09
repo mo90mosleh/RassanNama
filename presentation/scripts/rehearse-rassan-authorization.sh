@@ -79,6 +79,10 @@ sql < supabase/migrations/20261209114321_rassan_recovery_redemption.sql
 sql < tests/rassan-recovery-identity.sql
 printf '%s\n' 'Rassan recovery identity, alias isolation and delivery limit assertions passed.'
 
+sql < supabase/migrations/20261209114411_rassan_namasaz_kpi_create.sql
+sql < tests/rassan-namasaz-kpi-create.sql
+printf '%s\n' 'Rassan Namasaz KPI ownership, authorization and replay assertions passed.'
+
 if [[ "${1:-}" == "--restore" ]]; then
   umask 077
   restore_files="$(mktemp -d)"
