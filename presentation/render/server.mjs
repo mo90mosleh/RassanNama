@@ -10,7 +10,7 @@ const media=new Map([
   ['.woff2','font/woff2'],['.ico','image/x-icon'],
 ]);
 const icons=new Set(['favicon.svg','favicon.ico','apple-touch-icon.png']);
-const routes=/^\/(?:dashboard|login|organization\/chart|architecture|process-map|processes|process-governance|kpis|okr|documents|settings|admin)(?:\/[a-z0-9_.-]+)*\/?$/i;
+const routes=/^\/(?:dashboard|login|account\/password|organization\/chart|architecture|process-map|processes|process-governance|kpis|okr|documents|settings|admin)(?:\/[a-z0-9_.-]+)*\/?$/i;
 const baseHeaders={'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'};
 
 export function createHandler(env,{pagesRoot=builtPages}={}){

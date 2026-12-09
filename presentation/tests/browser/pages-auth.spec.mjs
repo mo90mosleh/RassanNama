@@ -24,6 +24,11 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
       }
       await route.fulfill({json:{access_token:token,refresh_token:'test-refresh-token',expires_at:expires,expires_in:3600,token_type:'bearer',user}});
     }else if(path.endsWith('/user')){
+      if(route.request().method()==='PUT'){
+        expect(route.request().postDataJSON()).toMatchObject({
+          current_password:'synthetic-password',password:'synthetic-new-pass-42',
+        });
+      }
       await route.fulfill({json:user});
     }else if(path.endsWith('/logout')){
       await route.fulfill({status:204});
@@ -305,4 +310,34 @@ test('Namayar answers employee identity locally without sending the question to 
   await page.getByRole('button',{name:'ارسال سؤال',exact:true}).click();
   await expect(page.getByRole('log',{name:'پیام‌های نمایار'})).toContainText('شما کارمند آزمایشی هستید.');
   expect(providerPosts).toEqual([]);
+});
+
+
+test('Viewer uses the shared account menu and signs out after changing their own password',async ({page})=>{
+  await mockSession(page,'VIEWER');
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await expect(page.locator('#main-sidebar').getByRole('link',{name:'مستندات',exact:true})).toHaveCount(0);
+  await page.locator('.profile-menu summary').click();
+  await expect(page.locator('.profile-menu').getByRole('link',{name:'مستندات',exact:true})).toBeVisible();
+  await page.locator('.profile-menu').getByRole('link',{name:'تغییر رمز عبور',exact:true}).click();
+  await page.getByLabel('رمز فعلی',{exact:true}).fill('synthetic-password');
+  await page.getByLabel('رمز جدید',{exact:true}).fill('synthetic-new-pass-42');
+  await page.getByLabel('تکرار رمز جدید',{exact:true}).fill('synthetic-new-pass-42');
+  await page.getByRole('button',{name:'ذخیرهٔ رمز جدید',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'ورود به نما',exact:true})).toBeVisible();
+});
+
+test('mobile account drawer has the same Documents, password and sign-out actions',async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await mockSession(page,'VIEWER');
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.getByRole('button',{name:'حساب و بخش‌های بیشتر',exact:true}).click();
+  const drawer=page.getByRole('dialog',{name:'حساب و بخش‌های بیشتر',exact:true});
+  await expect(drawer.getByRole('link',{name:'مستندات',exact:true})).toBeVisible();
+  await expect(drawer.getByRole('link',{name:'تغییر رمز عبور',exact:true})).toBeVisible();
+  await expect(drawer.getByRole('button',{name:'خروج از حساب',exact:true})).toBeVisible();
 });

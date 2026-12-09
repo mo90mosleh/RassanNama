@@ -6,6 +6,7 @@ CREATE SCHEMA auth;
 CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
   email text NOT NULL UNIQUE,
+  encrypted_password text,
   email_confirmed_at timestamptz,
   banned_until timestamptz,
   deleted_at timestamptz

@@ -22,3 +22,11 @@
 }
 
 .profile-dropdown .profile-demo-mode { width: 100%; padding-block: 12px 4px; font-size: 12px; }
+
+.profile-dropdown .account-menu-action,
+.mobile-menu-sheet .account-menu-action {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  text-align:start;
+}
