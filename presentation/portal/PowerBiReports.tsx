@@ -23,14 +23,15 @@ function parseHttps(value: string) {
 
 function embedUrl(value: string) {
   const url = parseHttps(value);
-  return url?.origin === 'https://app.powerbi.com' && /^\/(reportEmbed|dashboardEmbed|view)\/?$/i.test(url.pathname) ? url.href : null;
+  return url?.origin === 'https://app.powerbi.com' && /^\/(reportEmbed|dashboardEmbed)\/?$/i.test(url.pathname) ? url.href : null;
 }
 
 export function PowerBiReports({reports, canManage, onAdd, reportId}: {
-  reportId?: string; reports: PowerBiReport[]; canManage: boolean; onAdd: (report: PowerBiReport) => boolean;
+  reportId?: string; reports: PowerBiReport[]; canManage: boolean; onAdd: (report: PowerBiReport) => boolean|Promise<boolean>;
 }) {
   const [videoReport,setVideoReport]=useState<PowerBiReport|null>(null);
   const [videoError,setVideoError]=useState('');
+  const [saving,setSaving]=useState(false);
   const [adding, setAdding] = useState(false);
   const [selection, setSelection] = useState({route:reportId,id:reportId ?? ''});
   const selectedId = selection.route === reportId ? selection.id : reportId ?? '';
@@ -40,8 +41,9 @@ export function PowerBiReports({reports, canManage, onAdd, reportId}: {
   const source = selected && embedUrl(selected.embed);
   const player=videoReport&&guideVideo(videoReport.guide);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(saving)return;
     const data = new FormData(event.currentTarget);
     const name = String(data.get('name') ?? '').trim();
     const embed = embedUrl(String(data.get('embed') ?? '').trim());
@@ -53,11 +55,15 @@ export function PowerBiReports({reports, canManage, onAdd, reportId}: {
     const area = String(data.get('area') ?? '').trim();
     const description = String(data.get('description') ?? '').trim();
     const report = {id: crypto.randomUUID(), name, embed, guide, area, description};
-    if (onAdd(report)) {
-      setSelectedId(report.id);
-      setAdding(false);
-      setError('');
-    }
+    setSaving(true);
+    try{
+      if(await onAdd(report)){
+        setSelectedId(report.id);
+        setAdding(false);
+        setError('');
+      }
+    }catch{setError('ذخیرهٔ داشبورد انجام نشد.');}
+    finally{setSaving(false);}
   }
 
   return <>
@@ -71,7 +77,7 @@ export function PowerBiReports({reports, canManage, onAdd, reportId}: {
       <label>توضیح کوتاه<input name="description" maxLength={240}/></label>
       <label>لینک جاسازی Power BI<input type="url" dir="ltr" name="embed" required/></label>
       <label>لینک ویدئوی راهنما (Google Drive یا MP4/WebM)<input type="url" dir="ltr" name="guide"/></label>
-      <button className="primary">ذخیره داشبورد</button>
+      <button className="primary" disabled={saving}>ذخیره داشبورد</button>
       {error && <p role="alert" className="alert error">{error}</p>}
     </form>}
     {reports.length ? <div className="power-bi-grid" aria-label="داشبوردهای Power BI">
@@ -93,21 +99,25 @@ export function PowerBiReports({reports, canManage, onAdd, reportId}: {
       <header><h2>{selected.name}</h2><button type="button" className="secondary" onClick={()=>setSelectedId('')}>بستن</button></header>
       {selected.description && <p>{selected.description}</p>}
       {source ? <iframe className="power-bi-frame" src={source} title={selected.name} allow="fullscreen"/> :
-        <small>نمونهٔ دمو</small>}
+        <small>نشانی امن داشبورد در دسترس نیست.</small>}
     </Modal>}
     {videoReport && <Modal className="panel power-bi-dialog" label={'راهنمای '+videoReport.name} onClose={()=>setVideoReport(null)}>
       <header><h2>راهنمای {videoReport.name}</h2><button type="button" className="secondary" onClick={()=>setVideoReport(null)}>بستن</button></header>
       {player ? <VideoPlayer source={player} title={'ویدئوی راهنمای '+videoReport.name}/> :
         <p className="empty-inline">هنوز ویدئوی راهنما ثبت نشده است.</p>}
-      {canManage&&<form className="kpi-form" onSubmit={event=>{
+      {canManage&&<form className="kpi-form" onSubmit={async event=>{
         event.preventDefault();
+        if(saving)return;
         const guide=String(new FormData(event.currentTarget).get('videoGuide')??'').trim();
         if(guide&&!guideVideo(guide)){setVideoError('لینک فایل ویدئویی Google Drive، MP4 یا WebM را بررسی کنید.');return;}
         const updated={...videoReport,guide};
-        if(onAdd(updated)){setVideoError('');setVideoReport(updated);}
+        setSaving(true);
+        try{if(await onAdd(updated)){setVideoError('');setVideoReport(updated);}}
+        catch{setVideoError('ذخیرهٔ راهنما انجام نشد.');}
+        finally{setSaving(false);}
       }}>
         <label>لینک ویدئوی Google Drive یا MP4/WebM<input dir="ltr" type="url" name="videoGuide" defaultValue={player?videoReport.guide:''}/></label>
-        <button className="primary">ذخیره راهنما</button>
+        <button className="primary" disabled={saving}>ذخیره راهنما</button>
         {videoError&&<p role="alert" className="alert error">{videoError}</p>}
       </form>}
     </Modal>}

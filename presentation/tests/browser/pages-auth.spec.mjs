@@ -63,6 +63,11 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
       await route.fulfill({json:{fullOkr:role!=='EMPLOYEE',powerBi:role!=='EMPLOYEE',orgCurrentObjectives:role!=='EMPLOYEE',departmentIds:['50000000-0000-4000-8000-000000000001']}});
       return;
     }
+    if(path.endsWith('/power_bi_reports')){
+      expect(role).not.toBe('EMPLOYEE');
+      await route.fulfill({json:[{id:'report-fixture',name:'گزارش آزمایشی',embed:'https://app.powerbi.com/reportEmbed?reportId=fixture',guide:''}]});
+      return;
+    }
     if(path.endsWith('/rassan_okr_portfolio')){
       await route.fulfill({json:{revision,portfolio}});
       return;
@@ -189,4 +194,30 @@ test('Admin can deactivate Viewer from Settings with explicit confirmation',asyn
   await viewer.getByRole('button',{name:'غیرفعال‌سازی',exact:true}).click();
   await page.getByRole('dialog',{name:'تأیید تغییر دسترسی'}).getByRole('button',{name:'تأیید',exact:true}).click();
   await expect(viewer.getByRole('button',{name:'فعال‌سازی',exact:true})).toBeVisible();
+});
+
+
+test('Power BI comes from protected records and an employee without a grant never requests them',async ({browser,page})=>{
+  await page.addInitScript(()=>localStorage.setItem(
+    'nama-kpi-monitoring-v1:8847c22d-0282-5b07-80b1-d34bc41a4efa',
+    JSON.stringify({cards:[],measurements:[],reports:[{id:'old',name:'گزارش محلی قدیمی',embed:'https://app.powerbi.com/view?r=old',guide:''}]}),
+  ));
+  await mockSession(page,'VIEWER');
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/kpis?tab=power-bi');
+  await expect(page.getByRole('button',{name:/گزارش آزمایشی/})).toBeVisible();
+  await expect(page.getByText('گزارش محلی قدیمی',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'افزودن داشبورد',exact:true})).toHaveCount(0);
+
+  const employee=await browser.newPage({baseURL:'http://127.0.0.1:4175'+process.env.PAGES_BASE_PATH});
+  const mock=await mockSession(employee,'EMPLOYEE');
+  await employee.goto('./#/login');
+  await submit(employee);
+  await expect(employee.locator('.app')).toBeVisible();
+  await employee.goto('./#/kpis/power-bi/report-fixture');
+  await expect(employee.getByRole('heading',{name:'دسترسی محدود',exact:true})).toBeVisible();
+  expect(mock.dataRequests.some(path=>path.endsWith('/power_bi_reports'))).toBe(false);
+  await employee.close();
 });

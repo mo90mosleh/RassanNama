@@ -22,12 +22,30 @@ export function read(key: string): Model {
   return empty;
 }
 
-export function availablePowerBiReports(data: Data) {
+export function monitoringForData(data:Data):Model {
+  if(!data.authorization)return read(storageKey(data));
+
+  const measurements=new Map<string,Measurement>();
+  for(const row of data.kpiMeasurements??[]){
+    const key=row.kpi_id+':'+row.period_end;
+    const measurement=measurements.get(key)??{kpiId:row.kpi_id,date:row.period_end,revisions:[]};
+    measurement.revisions.push({value:row.actual_value,note:row.note??'',actor:'',savedAt:row.created_at});
+    measurement.revisions.sort((left,right)=>left.savedAt.localeCompare(right.savedAt));
+    measurements.set(key,measurement);
+  }
+  const measuredKpis=new Set([...measurements.values()].map(measurement=>measurement.kpiId));
+  const cards:Card[]=data.kpis.filter(kpi=>measuredKpis.has(kpi.id))
+    .map(kpi=>({id:kpi.id,kpiId:kpi.id,kind:'line'}));
+  return {cards,measurements:[...measurements.values()],reports:availablePowerBiReports(data)};
+}
+
+export function availablePowerBiReports(data:Data) {
+  if(data.authorization)return data.authorization.powerBi?data.powerBiReports??[]:[];
   return read(storageKey(data)).reports;
 }
 
 export function latestKpiValue(data: Data, id: string) {
-  const latest = read(storageKey(data)).measurements.filter(row => row.kpiId === id)
+  const latest = monitoringForData(data).measurements.filter(row => row.kpiId === id)
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   return latest && current(latest);
 }

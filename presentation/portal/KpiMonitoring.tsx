@@ -1,4 +1,5 @@
-import {current, read, storageKey, type Card, type ChartKind, type Measurement, type Model, type Theme} from './kpi-monitoring-storage';
+import {savePortalPowerBiReport} from './pages-store';
+import {current, read, monitoringForData, storageKey, type Card, type ChartKind, type Measurement, type Model, type Theme} from './kpi-monitoring-storage';
 import {loadPortfolio} from './okr/portfolio-storage';
 import {activeKpiTargets} from './okr/kpi-targets';
 import {useEffect, useState, type FormEvent, type ReactNode} from 'react';
@@ -90,15 +91,23 @@ function Chart({kpi, card, rows, targets}: {kpi: KPI; card: Card; rows: Measurem
 export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?: string; profiles: (values: ReadonlyMap<string, number>) => ReactNode}) {
   const targets=activeKpiTargets(data.okr?.portfolio??loadPortfolio(data.organization.id,data.organization.name,data.user.role==='ADMIN'));
   const key = storageKey(data);
-  const [model, setModel] = useState(() => read(key));
-  const tabFromUrl = () => currentPath().startsWith('/kpis/power-bi/') ? 'power-bi' : tabs.find(([id])=>id===routeQuery().get('tab'))?.[0] ?? 'dashboard';
+  const protectedPortal=Boolean(data.authorization);
+  const powerBiAllowed=data.authorization?.powerBi??true;
+  const [localModel,setModel]=useState(()=>protectedPortal?null:read(key));
+  const [reportEdits,setReportEdits]=useState<PowerBiReport[]>([]);
+  const model=protectedPortal||!localModel?monitoringForData(data):localModel;
+  const reports=[...model.reports.filter(report=>!reportEdits.some(edit=>edit.id===report.id)),...reportEdits];
+  const tabFromUrl = () => {
+    const requested=currentPath().startsWith('/kpis/power-bi/')?'power-bi':tabs.find(([id])=>id===routeQuery().get('tab'))?.[0];
+    return requested==='power-bi'&&!powerBiAllowed?'dashboard':requested??'dashboard';
+  };
   const [tab, setTab] = useState(tabFromUrl);
   useEffect(()=>{
     const sync=()=>{setTab(tabFromUrl());setMessage(null);};
     window.addEventListener('popstate',sync);
     window.addEventListener('hashchange',sync);
     return ()=>{window.removeEventListener('popstate',sync);window.removeEventListener('hashchange',sync);};
-  },[]);
+  },[powerBiAllowed]);
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [entryOpen, setEntryOpen] = useState(false);
@@ -109,6 +118,7 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
   const [cardDraft, setCardDraft] = useState<Card | null>(null);
   const [message, setMessage] = useState<{text: string; error?: boolean} | null>(null);
   const admin = data.user.role === 'ADMIN';
+  const canEditLocal = admin&&!protectedPortal;
   const selected = data.kpis.find(kpi => kpi.id === entryKpi);
   const existing = model.measurements.find(row => row.kpiId === entryKpi && row.date === entryDate);
   const history = model.measurements.filter(row => row.kpiId === entryKpi).sort((a, b) => b.date.localeCompare(a.date));
@@ -117,12 +127,14 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
     (!start || date >= start) && (!end || date <= end));
 
   useEffect(() => {
+    if(protectedPortal)return;
     const sync = (event: StorageEvent) => { if (event.key === key || event.key === null) setModel(read(key)); };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, [key]);
+  }, [key,protectedPortal]);
 
   function update(change: (saved: Model) => Model, success: string) {
+    if(!canEditLocal)return false;
     try {
       const next = change(read(key));
       localStorage.setItem(key, JSON.stringify(next));
@@ -137,7 +149,7 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
 
   function saveMeasurement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!admin || !selected || !entryDate || !value.trim() || !Number.isFinite(Number(value))) return;
+    if (!canEditLocal || !selected || !entryDate || !value.trim() || !Number.isFinite(Number(value))) return;
     const revision = {value: Number(value), note: note.trim(), actor: data.user.name || data.user.email, savedAt: new Date().toISOString()};
     const saved = update(model => {
       const row = model.measurements.find(item => item.kpiId === entryKpi && item.date === entryDate);
@@ -165,7 +177,7 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
   return <div className={'kpi-workspace'+(tab==='dashboard'&&model.cards.length>0&&model.cards.length<=4?' kpi-workspace-fit':'')}>
     <div className="module-toolbar">
       <nav className="process-workspace-tabs" aria-label="بخش‌های شاخص‌های عملکرد">
-        {tabs.map(([id, title, Icon]) => <button key={id} type="button" className={tab === id ? 'active' : ''}
+        {tabs.filter(([id])=>id!=='power-bi'||powerBiAllowed).map(([id, title, Icon]) => <button key={id} type="button" className={tab === id ? 'active' : ''}
           aria-current={tab === id ? 'page' : undefined} onClick={() => go(id==='dashboard'?'/kpis':'/kpis?tab='+id)}><Icon size={17}/>{title}</button>)}
       </nav>
       {tab === 'dashboard' && <div className="kpi-date-filters">
@@ -179,7 +191,7 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
     </div>
     {message && <p className={'alert ' + (message.error ? 'error' : 'success')} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
     {tab === 'profiles' && entryOpen && <>
-      {admin && <form className="panel kpi-form" onSubmit={saveMeasurement}>
+      {canEditLocal && <form className="panel kpi-form" onSubmit={saveMeasurement}>
         <label>شاخص{selectKpi(entryKpi, id => {setEntryKpi(id);setValue('');setNote('');})}</label>
         <JalaliDatePicker label="تاریخ اندازه‌گیری" value={entryDate}
           onChange={date => {setEntryDate(date);setValue('');setNote('');}}/>
@@ -188,7 +200,7 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
         {existing && <p className="kpi-form-note">مقدار فعلی این تاریخ {number.format(current(existing).value)} است. مقدار جدید همراه با سابقهٔ اصلاح ذخیره می‌شود.</p>}
         <button className="primary" disabled={!entryDate}><Save size={16}/>{existing ? 'ثبت اصلاح' : 'ثبت مقدار'}</button>
       </form>}
-      {!admin && <><p className="empty-inline">ثبت و اصلاح مقدار در حالت مدیریت در دسترس است.</p><div className="kpi-form"><label>شاخص{selectKpi(entryKpi, setEntryKpi)}</label></div></>}
+      {!canEditLocal && <><div className="kpi-form"><label>شاخص{selectKpi(entryKpi, setEntryKpi)}</label></div></>}
       {selected && <section className="panel kpi-monitor-card"><h2>سابقهٔ مقادیر</h2>
         {!history.length && <p className="empty-inline">هنوز مقداری برای این شاخص ثبت نشده است.</p>}
         {history.map(row => <details key={row.date} className="kpi-chart-values">
@@ -204,22 +216,22 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
       .sort((a, b) => a.date.localeCompare(b.date)).map(row => [row.kpiId, current(row).value])))}
     {tab === 'dashboard' && <>
       {dateError && <p role="alert" className="alert error">تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.</p>}
-      {!model.cards.length && <p className="panel empty-inline">برای ساخت داشبورد، اولین کارت را اضافه کنید.</p>}
+      {!model.cards.length && <p className="panel empty-inline">{canEditLocal?'برای ساخت داشبورد، اولین کارت را اضافه کنید.':'اندازه‌گیری برای نمایش وجود ندارد.'}</p>}
       <div className={'kpi-card-grid'+(model.cards.length<=4?' kpi-card-grid-compact':'')}>{model.cards.map(card => {
         const kpi = data.kpis.find(item => item.id === card.kpiId);
         const rows = dashboardMeasurements.filter(row => row.kpiId === card.kpiId);
         return <section className="panel kpi-monitor-card" key={card.id}>
           <header><div><h2>{kpi?.name ?? 'شاخص در دسترس نیست'}</h2><small>{charts[card.kind]}{kpi?.unit && ' · ' + kpi.unit}</small></div>
-            <div className="kpi-actions"><button className="icon-button" type="button" title="ویرایش" aria-label="ویرایش" onClick={() => setCardDraft(card)}><Pencil size={16}/></button>
+            {canEditLocal&&<div className="kpi-actions"><button className="icon-button" type="button" title="ویرایش" aria-label="ویرایش" onClick={() => setCardDraft(card)}><Pencil size={16}/></button>
               <button className="icon-button" type="button" title="حذف کارت" aria-label="حذف کارت" onClick={() => {
                 if (update(model => ({...model, cards: model.cards.filter(item => item.id !== card.id)}), 'کارت حذف شد.') && cardDraft?.id === card.id) setCardDraft(null);
-              }}><Trash2 size={16}/></button></div>
+              }}><Trash2 size={16}/></button></div>}
           </header>
           {kpi && !dateError && <Chart kpi={kpi} card={card} rows={rows} targets={targets.get(kpi.id)??[]}/>}
         </section>;
       })}</div>
-      <div className="kpi-actions kpi-add-card"><button type="button" className="primary" disabled={!data.kpis.length}
-        onClick={() => setCardDraft({id: '', kpiId: '', kind: 'line'})}><Plus size={16}/>افزودن کارت</button></div>
+      {canEditLocal&&<div className="kpi-actions kpi-add-card"><button type="button" className="primary" disabled={!data.kpis.length}
+        onClick={() => setCardDraft({id: '', kpiId: '', kind: 'line'})}><Plus size={16}/>افزودن کارت</button></div>}
       {cardDraft && <Modal className="kpi-card-settings panel" label={cardDraft.id?'ویرایش کارت':'افزودن کارت'} onClose={()=>setCardDraft(null)}>
         <h2>{cardDraft.id?'ویرایش کارت':'افزودن کارت'}</h2>
         <form className="kpi-form" onSubmit={saveCard}>
@@ -236,7 +248,12 @@ export function KpiMonitoring({data, profiles, reportId}: {data: Data; reportId?
         <button type="button" className="secondary" onClick={() => setCardDraft(null)}>انصراف</button></div>
       </form></Modal>}
     </>}
-    {tab === 'power-bi' && <PowerBiReports reportId={reportId} reports={model.reports} canManage={admin}
-      onAdd={report => update(saved => ({...saved, reports: [...saved.reports.filter(item=>item.id!==report.id), report]}), 'داشبورد ذخیره شد.')}/>}
+    {tab === 'power-bi' && powerBiAllowed && <PowerBiReports reportId={reportId} reports={reports} canManage={admin}
+      onAdd={async report=>{
+        if(!protectedPortal)return update(saved=>({...saved,reports:[...saved.reports.filter(item=>item.id!==report.id),report]}),'داشبورد ذخیره شد.');
+        await savePortalPowerBiReport(data.organization.id,report);
+        setReportEdits(edits=>[...edits.filter(item=>item.id!==report.id),report]);
+        return true;
+      }}/>}
   </div>;
 }
