@@ -80,3 +80,26 @@
   }
   .mobile-keyboard-open .layout-shell > .workspace > .workspace-content { padding-block-end: 20px; }
 }
+
+@media (min-width: 761px) {
+  .workspace-content .process-workspace.layout-fill:has(> .process-workspace-body > .catalog-table) {
+    min-block-size: 0;
+  }
+  .process-workspace-body:has(> .catalog-table) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .process-workspace-body:has(> .catalog-table) > .toolbar { flex-shrink: 0; }
+  :is(.process-workspace-body, .kpi-workspace) > .catalog-table {
+    flex: 1 1 0;
+    min-block-size: 10rem;
+  }
+  .catalog-table thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--surface-subtle, #f8fafc);
+  }
+}

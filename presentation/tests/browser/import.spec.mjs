@@ -57,3 +57,20 @@ test('authenticated Viewer reviews the synthetic 44-process and 90-document pack
   await expect(page.locator('.document-list article')).toHaveCount(90);
   expect(errors).toEqual([]);
 });
+
+test('desktop process catalogue scrolls rows under an opaque sticky table header',async({page})=>{
+  await page.setViewportSize({width:1280,height:800});
+  await backend(page,{role:'VIEWER',fixture});
+  await page.goto('./#/processes');
+  const tableRegion=page.getByRole('region',{name:'جدول شناسنامه فرآیندها',exact:true});
+  await expect(tableRegion.getByRole('row')).toHaveCount(45);
+  const header=tableRegion.getByRole('columnheader').first();
+  await expect(header).toHaveCSS('position','sticky');
+  const background=await header.evaluate(cell=>getComputedStyle(cell).backgroundColor);
+  expect(background).toMatch(/^rgb\(/);
+  const firstPosition=(await header.boundingBox()).y;
+  await tableRegion.focus();
+  await page.keyboard.press('PageDown');
+  await expect.poll(()=>tableRegion.evaluate(region=>region.scrollTop)).toBeGreaterThan(0);
+  expect(Math.abs((await header.boundingBox()).y-firstPosition)).toBeLessThan(2);
+});

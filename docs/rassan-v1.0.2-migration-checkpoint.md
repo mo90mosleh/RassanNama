@@ -274,3 +274,8 @@ Start with phase 1d when the operator can inspect the authorized browser profile
 ### Step 1 / relational OKR and organization-filter regression checkpoint
 
 - Nine focused cases passed in the full run: all seven OKR workspace cases plus both organization-filter cases. They verify full read-only Viewer monitoring, Admin-only edits, revision-checked check-in persistence after reload, cycles and pillars, and process/KPI filtering against actual stored associations with Back restoring the filter state. Test setup uses separate synthetic identities and relational records.
+
+### Step 1 / sticky desktop catalogue headers
+
+- Recreated and inspected synthetic screenshots at 1280×800, 1366×768, 1440×900, 1920×1080, 360×800, 390×844 and 430×932. The screenshots cover Rassan login branding and RTL, chart labels, avatars and direction controls, orthogonal routes, the mobile account and Namayar locations, Documents, desktop settings and catalogues, and mobile filters. The expanded sidebar version label and desktop management controls were inspected.
+- Found a reproduced visual regression: scrolling the desktop process catalogue moved its headings off screen. Restored a catalogue-specific keyboard-scrollable region and opaque sticky headers for process and KPI profiles; mobile still uses card rows. Inspected the rendered corrected desktop and mobile layouts. The browser case passed using keyboard scrolling at 1280×800, and the 1440×900 screenshot confirmed the header remained above scrolled rows. TypeScript, artifact validation, and all 122 unit/backend cases passed on the updated candidate.
