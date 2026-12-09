@@ -16,6 +16,7 @@
 - [x] **2a. Rehearse the base backup and restore with synthetic data.** Verify record identities, relationships, and full row contents across a PostgreSQL dump and restore.
 - [ ] **2b. Prepare customer data preservation and migration rehearsal.** Identify affected rows and stable keys, dependencies, document objects, and browser-local records. Prepare restricted backups and a restore rehearsal. Test additive migrations and repeatable imports in local PostgreSQL using synthetic Rassan-shaped fixtures. Compare identities, relationships, and content in addition to counts.
 - [x] **2c. Prepare scoped relational OKR and Power BI storage.** Preserve legacy identifiers through relational keys. Validate access roles before connecting the application or importing data.
+- [x] **2d. Prepare transaction and conflict checks for OKR writes.** Validate scoped reads, revision conflicts, and immutable check-in inserts against synthetic data.
 - [x] **3a. Establish trusted membership identities in PostgreSQL.** Keep the existing administrator identity, require active session-bound membership, remove email-based enrollment, and enforce unique usernames and person linkage.
 - [x] **3b. Enforce relational chart, process and KPI scopes.** Replace legacy browser grants on the affected organizational tables. Validate organization-wide Admin and Viewer reads and employee position scope in local PostgreSQL.
 - [x] **3c. Protect the Pages build and remove the static data fallback.** Require verified membership before fetching organizational data, clear protected UI on logout, and exclude legacy data assets from the build.
@@ -107,3 +108,9 @@
 - The additive migration `presentation/supabase/migrations/20261209070212_rassan_okr_report_scope.sql` prepares protected cycles, objectives, results, check-ins, pillars and report descriptors. It accepts stable legacy IDs and keeps parent, period, department and result relationships constrained.
 - Local PostgreSQL assertions passed for full Admin and Viewer visibility, Viewer write denial, current departmental employee scope, explicit current organization objectives, full OKR and Power BI grants, and anonymous denial. Power BI metadata accepts authenticated embed routes; legacy publish-to-web links require verified protected replacements before import. Provider-side report access remains a separate verification.
 - Browser imports, transactional edits, portal integration and actual provider access still require validation. The additive tables contain no customer rows.
+
+### Phase 2d — transactional OKR persistence
+
+- `presentation/supabase/migrations/20261209070423_rassan_transactional_okr.sql` adds a scoped portfolio read and a revision-checked admin transaction. It accepts additive and updated records, rejects objective ancestry cycles and stale revisions, and keeps check-ins immutable through the browser API. Direct browser writes to the OKR tables are revoked.
+- The isolated PostgreSQL suite verified that stable IDs and historical check-in values survive a batch write, an outdated edit fails, duplicate historical check-ins are rejected, a failed foreign key rolls back all earlier writes, and an invalid session cannot read or write a portfolio.
+- The browser must connect to these APIs and stop relying on local OKR copies before this phase is available to users. Only synthetic records were written.
