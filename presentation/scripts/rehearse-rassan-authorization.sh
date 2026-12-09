@@ -34,3 +34,6 @@ printf '%s\n' 'Rassan organizational read, write and position scope assertions p
 sql < supabase/migrations/20261209070017_rassan_username_rate_limit.sql
 sql < tests/rassan-username-rate-limit.sql
 printf '%s\n' 'Rassan username sign-in rate limit assertions passed.'
+sql < supabase/migrations/20261209070212_rassan_okr_report_scope.sql
+sql < tests/rassan-okr-report-scope.sql
+printf '%s\n' 'Rassan relational OKR and Power BI scope assertions passed.'

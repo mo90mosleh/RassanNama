@@ -15,6 +15,7 @@
 - [ ] **1d. Complete restricted customer-side verification.** Verify actual browser-local exports, document and Power BI provider access, and existing administrator sign-in compatibility in staging.
 - [x] **2a. Rehearse the base backup and restore with synthetic data.** Verify record identities, relationships, and full row contents across a PostgreSQL dump and restore.
 - [ ] **2b. Prepare customer data preservation and migration rehearsal.** Identify affected rows and stable keys, dependencies, document objects, and browser-local records. Prepare restricted backups and a restore rehearsal. Test additive migrations and repeatable imports in local PostgreSQL using synthetic Rassan-shaped fixtures. Compare identities, relationships, and content in addition to counts.
+- [x] **2c. Prepare scoped relational OKR and Power BI storage.** Preserve legacy identifiers through relational keys. Validate access roles before connecting the application or importing data.
 - [x] **3a. Establish trusted membership identities in PostgreSQL.** Keep the existing administrator identity, require active session-bound membership, remove email-based enrollment, and enforce unique usernames and person linkage.
 - [x] **3b. Enforce relational chart, process and KPI scopes.** Replace legacy browser grants on the affected organizational tables. Validate organization-wide Admin and Viewer reads and employee position scope in local PostgreSQL.
 - [x] **3c. Protect the Pages build and remove the static data fallback.** Require verified membership before fetching organizational data, clear protected UI on logout, and exclude legacy data assets from the build.
@@ -100,3 +101,9 @@
 
 - Added `rassan-sign-in`, a staged Edge Function that uses private username resolution and a PostgreSQL attempt budget, delegates credential verification to Supabase Auth, verifies the returned Auth user ID, and returns session tokens only to the caller. Configure `RASSAN_PORTAL_ORIGINS` with reviewed staging/prod portal origins when deploying later. Existing email sign-in remains available for administrator compatibility.
 - Isolated PostgreSQL rate-limit and permission assertions, TypeScript, Pages build, 98 unit and backend tests, and five network-isolated Playwright tests passed. Staged Edge invocation was mocked. The real provider, approved usernames, administrator provisioning and protected recovery remain open.
+
+### Phase 2c — relational OKR and report storage
+
+- The additive migration `presentation/supabase/migrations/20261209070212_rassan_okr_report_scope.sql` prepares protected cycles, objectives, results, check-ins, pillars and report descriptors. It accepts stable legacy IDs and keeps parent, period, department and result relationships constrained.
+- Local PostgreSQL assertions passed for full Admin and Viewer visibility, Viewer write denial, current departmental employee scope, explicit current organization objectives, full OKR and Power BI grants, and anonymous denial. Power BI metadata accepts authenticated embed routes; legacy publish-to-web links require verified protected replacements before import. Provider-side report access remains a separate verification.
+- Browser imports, transactional edits, portal integration and actual provider access still require validation. The additive tables contain no customer rows.
