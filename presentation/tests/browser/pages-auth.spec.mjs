@@ -499,3 +499,32 @@ test('Admin enrolls a confirmed employee ID without granting immediate access',a
   await page.getByRole('button',{name:'ثبت حساب غیرفعال',exact:true}).click();
   await expect(page.getByRole('row',{name:/fixture.employee/})).toContainText('غیرفعال');
 });
+
+test('Viewer chart keeps the person name and orthogonal connections in both position directions',async ({page})=>{
+  await mockSession(page,'VIEWER');
+  const unitId='50000000-0000-4000-8000-000000000001';
+  const root='60000000-0000-4000-8000-000000000001';
+  const reports=['60000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000003'];
+  await page.route('**/rest/v1/org_units?**',route=>route.fulfill({json:[{id:unitId,name:'واحد آزمایشی',parent_id:null,sort_order:0}]}));
+  await page.route('**/rest/v1/positions?**',route=>route.fulfill({json:[
+    {id:root,org_unit_id:unitId,title:'سمت اصلی آزمایشی',reports_to_position_id:null},
+    {id:reports[0],org_unit_id:unitId,title:'سمت دوم آزمایشی',reports_to_position_id:root},
+    {id:reports[1],org_unit_id:unitId,title:'سمت سوم آزمایشی',reports_to_position_id:root},
+  ]}));
+  await page.route('**/rest/v1/assignments?**',route=>route.fulfill({json:[
+    {id:'fixture-assignment',person_id:'40000000-0000-4000-8000-000000000001',position_id:root},
+  ]}));
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.locator('.interactive-chart .chart-person-names')).toHaveText('کارمند آزمایشی');
+  await expect(page.locator('.react-flow__edge-path')).toHaveCount(2);
+  for(const direction of ['عمودی','افقی']){
+    await page.getByRole('radio',{name:direction,exact:true}).click();
+    await expect(page.locator('.interactive-chart .chart-person-names')).toBeVisible();
+    const paths=await page.locator('.react-flow__edge-path').evaluateAll(edges=>edges.map(edge=>edge.getAttribute('d')));
+    expect(paths.every(d=>d&&/^M/.test(d)&&/L/.test(d))).toBe(true);
+  }
+  if(process.env.RASSAN_VISUAL_DIR){
+    await page.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-chart-1440.png',animations:'disabled'});
+  }
+});

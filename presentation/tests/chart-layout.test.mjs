@@ -16,3 +16,23 @@ for(const direction of ['horizontal','vertical'])test(`direct reports align by p
  assert.ok(direction==='vertical'?vicePresident.y<manager.y:vicePresident.x>manager.x);
  assert.deepEqual([manager,peer,supervisor,specialist].map(item=>item.parentId),['0','0','0','0']);
 });
+
+test('approved portrait clearance keeps physical cards apart in both chart directions',()=>{
+ const person={id:'synthetic-person',display_name:'Synthetic person',email:null,phone:null};
+ const items=[
+  {id:'root',parentId:null,label:'Synthetic root',kind:'position',closed:false,childCount:2,selected:false,people:[person]},
+  {id:'report-a',parentId:'root',label:'Synthetic report A',kind:'position',closed:false,childCount:0,selected:false,people:[person]},
+  {id:'report-b',parentId:'root',label:'Synthetic report B',kind:'position',closed:false,childCount:0,selected:false,people:[person]},
+ ];
+ const clearance=38;
+ for(const direction of ['horizontal','vertical']){
+  const layout=layoutChart(items,false,direction);
+  for(let i=0;i<layout.length;i++){
+   const a=layout[i];
+   for(const b of layout.slice(i+1)){
+    assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y-clearance||b.y+b.height<=a.y-clearance);
+   }
+  }
+  assert.deepEqual(layout.slice(1).map(node=>node.parentId),['root','root']);
+ }
+});
