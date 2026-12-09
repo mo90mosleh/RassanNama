@@ -38,3 +38,15 @@ Perform this once for each browser profile and origin actually used for Rassan e
 For each matching key belonging to the Rassan organization, copy its complete value into an individual local JSON file using a trusted text editor with cloud sync disabled. Preserve the full key in a private manifest next to the files, plus the origin, a non-identifying profile label, the local export time, and whether an expected key was absent. Save directly into approved encrypted storage with access restricted to migration operators. Leave the installed application and local storage untouched until the import and rollback rehearsal are verified.
 
 Exclude every other key, including `nama-auth-v1`, and exclude cookies, IndexedDB, browser profiles and screenshots. Share only a redacted manifest or counts through ordinary support channels. Transfer the JSON and complete manifest only through an approved private data channel. An absent key applies only to the inspected profile and origin.
+
+### Validate private exports before reconciliation
+
+In the private manifest, put the organization ID in `organizationId` and one object per export in `entries`. Each entry needs `key` (the full storage key) and `file` (a path relative to the manifest, or an absolute path in approved encrypted storage). Additional origin, profile and export-time fields stay private. Keep missing-key observations separately in the manifest.
+
+Run the following from the repository checkout, substituting the private manifest path:
+
+```sh
+node presentation/scripts/preflight-rassan-browser-exports.mjs /secure-location/manifest.json
+```
+
+The command reads the files locally and reports counts only. Status 2 indicates invalid rows or divergent copies with the same stable key and requires an operator's review. Identical copies are counted as duplicates. It never writes exports or selects a winner. For measurement histories, compare all revisions and confirm whether one history supersedes another. For changed OKR or relationship records, reconcile against the live stable-key inventory and preserve the operator's decision in the restricted run log. Rehearse applying the reconciled records to a restored staging copy and compare every expected identity and content digest before any production import.

@@ -17,6 +17,7 @@
 - [ ] **2b. Prepare customer data preservation and migration rehearsal.** Identify affected rows and stable keys, dependencies, document objects, and browser-local records. Prepare restricted backups and a restore rehearsal. Test additive migrations and repeatable imports in local PostgreSQL using synthetic Rassan-shaped fixtures. Compare identities, relationships, and content in addition to counts.
 - [x] **2c. Prepare scoped relational OKR and Power BI storage.** Preserve legacy identifiers through relational keys. Validate access roles before connecting the application or importing data.
 - [x] **2d. Prepare transaction and conflict checks for OKR writes.** Validate scoped reads, revision conflicts, and immutable check-in inserts against synthetic data.
+- [x] **2e. Prepare private preflight for browser exports.** Report invalid rows and conflicts without logging private records, and keep authoritative Pages relations independent of legacy overlays.
 - [x] **3a. Establish trusted membership identities in PostgreSQL.** Keep the existing administrator identity, require active session-bound membership, remove email-based enrollment, and enforce unique usernames and person linkage.
 - [x] **3b. Enforce relational chart, process and KPI scopes.** Replace legacy browser grants on the affected organizational tables. Validate organization-wide Admin and Viewer reads and employee position scope in local PostgreSQL.
 - [x] **3c. Protect the Pages build and remove the static data fallback.** Require verified membership before fetching organizational data, clear protected UI on logout, and exclude legacy data assets from the build.
@@ -142,3 +143,8 @@
 - `presentation/supabase/migrations/20261209071305_rassan_kpi_persistence.sql` keeps the existing KPI measurement table and legacy author references, adds a scoped revision ledger and protected dashboard-card configuration, and supports idempotent measurement registration by an active administrator. Histories remain distinct by measurement identity and reporting period.
 - Local PostgreSQL verified that revising an old measurement retains its ID, original value, and author reference, exact request replay creates no extra revision, mismatched replay is denied, and Viewer can read history without mutating it.
 - TypeScript, protected Pages build, 98 unit/backend tests and ten focused Playwright tests passed. KPI registration and reload used a synthetic API with no write to the old browser key. Manual KPI definition editing, real profile reconciliation, provider checks and broad regression remain open.
+
+### Phase 2e — private browser export preflight
+
+- `node --test presentation/tests/rassan-browser-export-preflight.test.mjs` passed three synthetic tests. The read-only preflight accepts only Rassan business-data keys, counts exact copies and divergent records by stable identity, and excludes private content from its output. TypeScript passed after bypassing the legacy process relationship overlay in protected Pages.
+- [Export and preflight instructions](rassan-v1.0.2-inventory.md). Migration operators still need authorized browser profiles and a private destination. No browser exports were collected or committed.

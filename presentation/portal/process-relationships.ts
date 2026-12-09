@@ -40,7 +40,7 @@ export function loadProcessRelationOverlay(data:Pick<Data,'organization'|'nodes'
  try{return parseRelationOverlay(JSON.parse(localStorage.getItem(relationOverlayKey(data.organization.id))??'{}'),data.nodes);}catch{return emptyOverlay();}
 }
 export function visibleProcessRelations(data:Data):ProcessRelation[]{
- if(window.__PORTAL_CONFIG__?.mode!=='public'||data.user.role==='ADMIN')return data.relations??[];
+ if(data.authorization||window.__PORTAL_CONFIG__?.mode!=='public'||data.user.role==='ADMIN')return data.relations??[];
  return mergeProcessRelations(data.relations??[],loadProcessRelationOverlay(data));
 }
 export function saveProcessRelationOverlay(data:Data,overlay:RelationOverlay):void{
