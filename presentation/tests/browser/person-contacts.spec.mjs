@@ -3,7 +3,7 @@ test.skip(!process.env.PAGES_BASE_PATH,'Pages build only');
 async function setup(page){const d=await backend(page),position=d.positions.find(p=>p.title==='مدیر فروش تهران');
  d.persons=Array.from({length:6},(_,i)=>({id:crypto.randomUUID(),display_name:'همکار آزمون '+i,email:null,phone:'0912123456'+i,extension:'20'+i,avatar_data_url:null}));
  d.assignments=d.persons.map(p=>({id:crypto.randomUUID(),person_id:p.id,position_id:position.id}));
- await page.goto('./#/login');await page.getByLabel('ایمیل',{exact:true}).fill('mo90mosleh@gmail.com');await page.getByLabel('رمز عبور',{exact:true}).fill('correct-password');await page.getByRole('button',{name:'ورود',exact:true}).click();
+ await page.goto('./#/login');await page.getByLabel('نام کاربری یا ایمیل',{exact:true}).fill('administrator@example.invalid');await page.getByLabel('رمز عبور',{exact:true}).fill('synthetic-browser-password');await page.getByRole('button',{name:'ورود',exact:true}).click();
  await expect(page).toHaveURL(/#\/admin$/);await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
  await page.goto('./#/organization/chart');await page.getByLabel('یافتن واحد، سمت یا شخص در چارت').fill(position.title);await page.getByRole('region',{name:'نتایج جست‌وجوی چارت'}).getByRole('button',{name:position.title+' سمت',exact:true}).click();
  await page.getByRole('button',{name:'بستن اطلاعات مرتبط'}).click();return d;
@@ -51,19 +51,18 @@ test('chart search finds units, positions and people across both views',async({p
 });
 
 test('organization viewer opens the chart after login and can read assigned colleague details',async({page})=>{
- const data=await backend(page,'VIEWER');
+ const data=await backend(page,{role:'VIEWER',signedIn:false});
  const position=data.positions.find(p=>p.title==='مدیر فروش تهران');
  const person={id:crypto.randomUUID(),display_name:'همکار آزمایشی مشاهده‌گر',phone:null,email:null,extension:'201'};
  data.persons=[person];
  data.assignments=[{id:crypto.randomUUID(),person_id:person.id,position_id:position.id}];
  const search=page.getByLabel('یافتن واحد، سمت یا شخص در چارت');
  await page.goto('./#/organization/chart');
- await search.fill(person.display_name);
- await expect(page.getByRole('region',{name:'نتایج جست‌وجوی چارت'}).getByRole('button',{name:new RegExp(person.display_name)})).toHaveCount(0);
- await page.goto('./#/login');
- await expect(page.locator('#main button')).toHaveText('ورود');
- await page.getByLabel('ایمیل',{exact:true}).fill('viewer@example.com');
- await page.getByLabel('رمز عبور',{exact:true}).fill('correct-password');
+ await expect(page.getByRole('heading',{name:'ورود به نما'})).toBeVisible();
+ await expect(search).toHaveCount(0);
+ await expect(page.getByText(person.display_name,{exact:true})).toHaveCount(0);
+ await page.getByLabel('نام کاربری یا ایمیل',{exact:true}).fill('Viewer');
+ await page.getByLabel('رمز عبور',{exact:true}).fill('synthetic-browser-password');
  await page.getByRole('button',{name:'ورود',exact:true}).click();
  await expect(page).toHaveURL(/#\/organization\/chart$/);
  await search.fill(position.title);
