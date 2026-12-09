@@ -3,7 +3,7 @@ import {latestKpiValue} from '../kpi-monitoring-storage';
 import {currentDepartmentObjectives} from '../okr/portfolio-storage';
 import type {Reply} from './types';
 
-export type PersonalTopic='identity'|'processes'|'indicators'|'objectives';
+export type PersonalTopic='identity'|'processes'|'indicators'|'objectives'|'wizard';
 
 const dateFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'});
 const number=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2});
@@ -11,6 +11,7 @@ const empty=(message:string):Reply=>({paragraphs:[message],links:[],sources:[]})
 
 export function personalTopic(question:string,previous?:PersonalTopic):PersonalTopic|undefined{
   const normalized=question.normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ');
+  if(/نما ?ساز|ویزارد/.test(normalized))return 'wizard';
   if(/کی هستم|اسم من|نام من|سمت من|سمت های من|سمتم|دپارتمان من|نقش من/.test(normalized))return 'identity';
   if(/فرایندهای من|فرآیندهای من|فرایند من|فرآیند من|وظایفم|وظایف من|مسئولیت های من/.test(normalized))return 'processes';
   if(/شاخص های من|شاخص من|kpi من/.test(normalized.toLowerCase()))return 'indicators';
@@ -19,6 +20,11 @@ export function personalTopic(question:string,previous?:PersonalTopic):PersonalT
 }
 
 export function answerPersonalTopic(data:Data,topic:PersonalTopic,now=new Date()):Reply {
+  if(topic==='wizard'){
+    if(data.user.role!=='ADMIN')return empty('نماساز از پنل مدیریت برای مدیران مجاز در دسترس است.');
+    return {paragraphs:['در نماساز موضوع و عملیات را انتخاب کنید. پاسخ‌ها را مرحله‌به‌مرحله وارد کنید و پیش‌نمایش را پیش از تأیید بررسی کنید.'],
+      links:[{href:'/namasaz',label:'نماساز'}],sources:[]};
+  }
   const person=data.persons.find(item=>item.id===data.user.personId);
   if(!person){
     const role=data.user.role==='ADMIN'?'مدیر سازمان':data.user.role==='VIEWER'?'مشاهده‌گر سازمان':'کاربر سازمان';

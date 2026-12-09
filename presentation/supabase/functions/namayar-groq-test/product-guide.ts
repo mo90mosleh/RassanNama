@@ -7,7 +7,7 @@ export type ProductHelpTopic={
  id:string;
  test:RegExp;
  paragraphs:string[];
- route:'/dashboard'|'/organization/chart'|'/architecture'|'/processes'|'/kpis'|'/okr'|'/documents'|'/settings';
+ route:'/dashboard'|'/organization/chart'|'/architecture'|'/processes'|'/kpis'|'/okr'|'/documents'|'/settings'|'/namasaz';
 };
 export function normalizedHelpQuestion(value:string):string{
  return String(value??'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک')
@@ -15,6 +15,10 @@ export function normalizedHelpQuestion(value:string):string{
   .replace(/[؟?!،؛:,.()«»]/g,' ').replace(/\s+/g,' ').trim();
 }
 const topics:ProductHelpTopic[]=[
+ {id:'wizard',test:/نما ?ساز|ویزارد/,route:'/namasaz',paragraphs:[
+  'مدیران مجاز در نماساز می‌توانند فرآیند، ساختار سازمانی و شاخص را مرحله‌به‌مرحله ثبت یا ویرایش کنند و هدف یا نتیجهٔ کلیدی بسازند.',
+  'پیش از ثبت، پیش‌نمایش را بررسی کنید و در صورت تأیید از دکمهٔ «تأیید و ثبت» استفاده کنید.',
+ ]},
  {id:'chart-colors',
   test:/(?:رنگ ?بندی|رنگ ?بندی|رنگ.*(?:چارت|کارت|سمت|دپارتمان|فرآیند|پیش نویس)|(?:چارت|کارت|سمت|دپارتمان).*رنگ|رنگهای چارت|color.*chart|chart.*color)/,
   paragraphs:[

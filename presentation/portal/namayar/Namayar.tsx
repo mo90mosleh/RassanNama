@@ -89,8 +89,8 @@ export function Namayar({portalData}:{portalData?:Data}){const{data,context,requ
     const localHelp=Boolean(findProductHelp(question))||/تور|راهنمای این صفحه|راهنمای صفحه/.test(question);
     const personal=portalData?personalTopic(question,lastPersonal.current):undefined;
     lastPersonal.current=personal;
-    const reply=personal&&portalData?answerPersonalTopic(portalData,personal):
-      !withinScope(data,origin,question)?refusalReply():
+    const reply=!withinScope(data,origin,question)?refusalReply():
+      personal&&portalData?answerPersonalTopic(portalData,personal):
       aiEnabled&&!localHelp&&publicTopicForQuestion(question)?await llmAdapter.answer(question,origin,data,controller.signal,undefined,(fragment)=>{
         if(controller.signal.aborted)return;
         receivedDelta=true;

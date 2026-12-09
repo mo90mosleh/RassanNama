@@ -47,6 +47,7 @@ export function answerQuestion(data:AllowedData,context:PageContext,question:str
  if(!withinScope(data,context,q))return refusalReply();
  if(!q)return{paragraphs:['سؤال خود را دربارهٔ این صفحه بنویسید.'],links:[],sources:[]};
  const guide=/تور|راهنمای این صفحه|راهنمای صفحه/.test(q)?null:findProductHelp(q);
+ if(guide?.id==='wizard')return{paragraphs:guide.paragraphs,links:[],sources:[]};
  if(guide){const link={label:'مشاهده بخش مرتبط در نما',href:guide.route};return{paragraphs:guide.paragraphs,links:[link],sources:[link]};}
  if(/^(ممنون|مرسی|متشکرم|تشکر|دمت گرم)$/.test(q))return{paragraphs:['خواهش می‌کنم! خوشحالم که کمک کرد.'],links:[],sources:[]};
  if(/کارایی|اثربخشی/.test(q))return{paragraphs:['کارایی یعنی با زمان، هزینه و منابع کمتر کار رو انجام بدیم؛ اثربخشی یعنی به هدف درست برسیم. ممکنه کاری رو خیلی سریع انجام بدیم ولی مسئلهٔ اصلی رو حل نکنه؛ اون‌وقت کارایی خوبه اما اثربخشی پایین. برای سنجش فرآیند بهتره هر دو رو ببینیم.'],links:[],sources:[]};

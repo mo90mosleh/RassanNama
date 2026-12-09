@@ -58,3 +58,13 @@ test('dedicated Viewer gets their read-only role without an invented person iden
   assert.match(answer,/مشاهده‌گر/);
   assert.doesNotMatch(answer,/کارمند آزمایشی|سمت نخست/);
 });
+
+test('Namayar offers a direct Namasaz link only to the verified administrator',()=>{
+  const topic=personalTopic('نماساز چطور کار می‌کند؟');
+  assert.equal(topic,'wizard');
+  assert.deepEqual(answerPersonalTopic(employee,topic).links,[]);
+  assert.deepEqual(answerPersonalTopic({...employee,user:{role:'VIEWER'}},topic).links,[]);
+  const admin=answerPersonalTopic({...employee,user:{role:'ADMIN'}},topic);
+  assert.deepEqual(admin.links,[{href:'/namasaz',label:'نماساز'}]);
+  assert.match(admin.paragraphs.join(' '),/پیش‌نمایش/);
+});
