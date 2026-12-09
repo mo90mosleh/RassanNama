@@ -12,6 +12,7 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
   let authorized=Boolean(role);
   const dataRequests=[];
   let revision='fixture-revision';
+  let viewerActive=true;
   await page.route('**/auth/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/token')){
@@ -41,6 +42,23 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     }
 
     dataRequests.push(path);
+    if(path.endsWith('/rassan_account_directory')){
+      expect(role).toBe('ADMIN');
+      await route.fulfill({json:[
+        {user_id:authId,username:'Admin',role:'ADMIN',person_id:null,active:true},
+        {user_id:'20000000-0000-4000-8000-000000000002',username:'Viewer',role:'VIEWER',person_id:null,active:viewerActive},
+      ]});
+      return;
+    }
+    if(path.endsWith('/rassan_change_account_access')){
+      expect(role).toBe('ADMIN');
+      const payload=route.request().postDataJSON();
+      expect(payload.p_user).toBe('20000000-0000-4000-8000-000000000002');
+      expect(payload.p_action).toBe('deactivate');
+      viewerActive=false;
+      await route.fulfill({json:null});
+      return;
+    }
     if(path.endsWith('/rassan_access_context')){
       await route.fulfill({json:{fullOkr:role!=='EMPLOYEE',powerBi:role!=='EMPLOYEE',orgCurrentObjectives:role!=='EMPLOYEE',departmentIds:['50000000-0000-4000-8000-000000000001']}});
       return;
@@ -155,4 +173,20 @@ test('Admin persists an OKR change through the revision-checked API and sees it 
   await page.reload();
   await page.getByText('مدیریت محورهای استراتژیک',{exact:true}).click();
   await expect(page.getByRole('checkbox',{name:'فعال بودن محور محور آزمایشی'})).toBeChecked();
+});
+
+
+test('Admin can deactivate Viewer from Settings with explicit confirmation',async ({page})=>{
+  await mockSession(page);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.goto('./#/settings');
+  await expect(page.getByRole('heading',{name:'دسترسی حساب‌ها',exact:true})).toBeVisible();
+  const admin=page.getByRole('row',{name:/Admin/});
+  await expect(admin.getByRole('button',{name:'غیرفعال‌سازی',exact:true})).toHaveCount(0);
+  const viewer=page.getByRole('row',{name:/Viewer/});
+  await viewer.getByRole('button',{name:'غیرفعال‌سازی',exact:true}).click();
+  await page.getByRole('dialog',{name:'تأیید تغییر دسترسی'}).getByRole('button',{name:'تأیید',exact:true}).click();
+  await expect(viewer.getByRole('button',{name:'فعال‌سازی',exact:true})).toBeVisible();
 });

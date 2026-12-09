@@ -40,3 +40,6 @@ printf '%s\n' 'Rassan relational OKR and Power BI scope assertions passed.'
 sql < supabase/migrations/20261209070423_rassan_transactional_okr.sql
 sql < tests/rassan-transactional-okr.sql
 printf '%s\n' 'Rassan transaction, revision and check-in preservation assertions passed.'
+sql < supabase/migrations/20261209070850_rassan_account_access_lifecycle.sql
+sql < tests/rassan-account-access.sql
+printf '%s\n' 'Rassan administrator-only account access lifecycle assertions passed.'
