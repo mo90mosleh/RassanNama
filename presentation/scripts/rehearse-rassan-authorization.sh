@@ -6,7 +6,15 @@ cd "$presentation_dir"
 
 # This container is isolated and receives only the repository DDL and synthetic fixtures.
 container_id="$(docker run --detach --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine)"
-trap 'docker rm -f -v "$container_id" >/dev/null' EXIT
+restore_files=''
+cleanup() {
+  docker rm -f -v "$container_id" >/dev/null
+  if [[ -n "$restore_files" ]]; then
+    rm -f -- "$restore_files/candidate.dump" "$restore_files/before" "$restore_files/after"
+    rmdir -- "$restore_files"
+  fi
+}
+trap cleanup EXIT
 for attempt in {1..60}; do
   if docker exec "$container_id" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
     break
@@ -52,3 +60,56 @@ printf '%s\n' 'Rassan password-change session isolation assertions passed.'
 sql < supabase/migrations/20261209073000_rassan_mail_settings.sql
 sql < tests/rassan-mail-privileges.sql
 printf '%s\n' 'Rassan SMTP credential isolation and activation assertions passed.'
+
+
+if [[ "${1:-}" == "--restore" ]]; then
+  umask 077
+  restore_files="$(mktemp -d)"
+  sql < tests/rassan-candidate-restore-fixtures.sql
+  sql -c 'CREATE DATABASE restored_candidate'
+
+  fingerprint() {
+    sql -At -d "$1" <<'SQL'
+SET TIME ZONE 'UTC';
+SELECT format(
+  'SELECT %L, count(*), encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r))::text, %L), %L)), %L) FROM %I.%I r',
+  n.nspname || '.' || c.relname, '[]', 'UTF8', 'hex', n.nspname, c.relname
+)
+FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname IN ('auth','portal_auth','public') AND c.relkind='r'
+ORDER BY n.nspname,c.relname
+\gexec
+SELECT schemaname,tablename,policyname,roles,cmd,qual,with_check
+FROM pg_policies WHERE schemaname IN ('auth','portal_auth','public')
+ORDER BY schemaname,tablename,policyname;
+SQL
+  }
+
+  fingerprint postgres > "$restore_files/before"
+  docker exec "$container_id" pg_dump -Fc -U postgres postgres > "$restore_files/candidate.dump"
+  docker exec -i "$container_id" pg_restore --exit-on-error --single-transaction -U postgres -d restored_candidate < "$restore_files/candidate.dump"
+  fingerprint restored_candidate > "$restore_files/after"
+  diff -u "$restore_files/before" "$restore_files/after"
+
+  sql -d restored_candidate <<'SQL'
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"20000000-0000-4000-8000-000000000002","session_id":"30000000-0000-4000-8000-000000000002"}',true);
+DO $$
+DECLARE
+  org constant uuid := '10000000-0000-4000-8000-000000000000';
+  affected integer;
+BEGIN
+  IF portal_auth.member_role(org) IS DISTINCT FROM 'VIEWER'
+    OR jsonb_array_length(public.rassan_okr_portfolio(org)->'portfolio'->'checkins')<>1
+    OR (SELECT count(*) FROM public.rassan_kpi_series(org))<>2
+  THEN RAISE EXCEPTION 'Restored Viewer scope, KPI revisions or OKR history differs'; END IF;
+  UPDATE public.kpis SET name='unauthorized';
+  GET DIAGNOSTICS affected=ROW_COUNT;
+  IF affected<>0 THEN RAISE EXCEPTION 'Restored policies allow Viewer mutation'; END IF;
+END;
+$$;
+ROLLBACK;
+SQL
+  printf '%s\n' 'Candidate restore verified with synthetic row fingerprints, policies and Viewer access.'
+fi

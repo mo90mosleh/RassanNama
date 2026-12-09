@@ -18,6 +18,7 @@
 - [x] **2c. Prepare scoped relational OKR and Power BI storage.** Preserve legacy identifiers through relational keys. Validate access roles before connecting the application or importing data.
 - [x] **2d. Prepare transaction and conflict checks for OKR writes.** Validate scoped reads, revision conflicts, and immutable check-in inserts against synthetic data.
 - [x] **2e. Prepare private preflight for browser exports.** Report invalid rows and conflicts without logging private records, and keep authoritative Pages relations independent of legacy overlays.
+- [x] **2f. Verify candidate backup and restore with all staged migrations.** Compare identities, complete row digests and policy definitions, then verify Viewer access on the restored fixture.
 - [x] **3a. Establish trusted membership identities in PostgreSQL.** Keep the existing administrator identity, require active session-bound membership, remove email-based enrollment, and enforce unique usernames and person linkage.
 - [x] **3b. Enforce relational chart, process and KPI scopes.** Replace legacy browser grants on the affected organizational tables. Validate organization-wide Admin and Viewer reads and employee position scope in local PostgreSQL.
 - [x] **3c. Protect the Pages build and remove the static data fallback.** Require verified membership before fetching organizational data, clear protected UI on logout, and exclude legacy data assets from the build.
@@ -181,3 +182,8 @@
 - Staged an Admin-only Settings subsection, encrypted secret storage, pinned relay endpoints, implicit TLS and STARTTLS, and an explicitly permitted unauthenticated plaintext relay mode. Changes disable the profile until a test to an approved recipient is accepted. No SMTP settings, test recipients or secrets were added to Git.
 - Deno checked the three staged Edge Functions. The PostgreSQL suite verified raw credential-table isolation and activation constraints. TypeScript, protected Pages build, 108 unit/backend tests, and 15 focused Playwright tests passed. SMTP connection and delivery tests used a fake transport and synthetic settings.
 - Actual Rassan SMTP settings, provider reachability, and delivery receipt remain pending in a restricted staging environment. Recovery remains disabled.
+
+### Phase 2f — candidate database backup and restore
+
+- `bash presentation/scripts/rehearse-rassan-authorization.sh --restore` passed in a disposable PostgreSQL 17 container. After all staged migrations and authorization assertions, a synthetic Rassan-shaped fixture was dumped and restored into a second database. Table counts, complete row digests and policy definitions matched. Restored Viewer could read the historical KPI revisions and OKR check-in and could not update KPIs.
+- Actual Supabase backup/PITR, external document/Power BI restore and live browser export reconciliation remain separate evidence gates.
