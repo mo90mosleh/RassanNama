@@ -21,7 +21,13 @@ sql() {
 
 sql < tests/rassan-auth-bootstrap.sql
 sql < schema.sql
+sql < security.sql
 sql < tests/rassan-auth-legacy.sql
 sql < supabase/migrations/20261209065354_rassan_membership_identity.sql
 sql < tests/rassan-membership-identity.sql
 printf '%s\n' 'Rassan membership authentication and identity assertions passed.'
+sql < portal/kpi-org-links.sql
+sql < tests/rassan-scope-legacy.sql
+sql < supabase/migrations/20261209065601_rassan_organizational_scope.sql
+sql < tests/rassan-organizational-scope.sql
+printf '%s\n' 'Rassan organizational read, write and position scope assertions passed.'
