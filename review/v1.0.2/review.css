@@ -1,0 +1,12 @@
+@font-face{font-family:Vazirmatn;src:url('./assets/media/Vazirmatn-Regular-O6SSCPTM.woff2') format('woff2');font-display:swap}
+body{margin:0;background:#f4f6f8;color:#21364c;font:16px/1.9 Vazirmatn,Tahoma,sans-serif}
+main{max-width:680px;margin:6vh auto;padding:clamp(20px,5vw,42px);background:white;border:1px solid #dfe6ee;border-radius:20px;box-shadow:0 12px 32px #223a5010}
+h1{font-size:clamp(22px,5vw,32px);line-height:1.55;margin:.4em 0}
+header img{width:64px;height:64px;object-fit:contain;vertical-align:middle}
+header strong{color:#aa2435;letter-spacing:.035em;margin-inline-start:10px}
+.alert{padding:10px 14px;background:#fff2e5;color:#6b391c;border-radius:10px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}
+.actions a{background:#a82236;color:#fff;text-decoration:none;padding:9px 18px;border-radius:8px;font-weight:700}
+code{font:1em monospace;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+li{margin-block:5px}
+@media (max-width:760px){main{margin:12px}}
