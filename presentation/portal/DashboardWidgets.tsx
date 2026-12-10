@@ -98,10 +98,13 @@ export function DashboardSearch({data}:{data:Data}){
  </div>;
 }
 
-export function DashboardWidgets({data}:{data:Data}){
+type SlideshowProps = {data: Data; linkToModules?: true} | {linkToModules: false; data?: never};
+
+export function DashboardSlideshow(props:SlideshowProps){
  const [index,setIndex]=useState(0);
  const [playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
- const visibleModules=modules.filter(module=>module.path!=='/okr'||(data.authorization?.fullOkr??true));
+ const visibleModules=props.linkToModules===false?modules:
+  modules.filter(module=>module.path!=='/okr'||(props.data.authorization?.fullOkr??true));
  const slideIndex=index%visibleModules.length;
  useEffect(()=>{
   if(!playing)return;
@@ -109,9 +112,7 @@ export function DashboardWidgets({data}:{data:Data}){
   return ()=>window.clearInterval(timer);
  },[playing,index,visibleModules.length]);
  const active=visibleModules[slideIndex];
- const byPath=new Map(destinations(data).map(item=>[item.path,item]));
- const visits=recent(historyKey(data)).flatMap(path=>{const item=byPath.get(path);return item?[item]:[];});
- return <div className="dashboard-widgets">
+ return (
   <section className="panel dashboard-tour" aria-label="آشنایی با بخش‌های نما">
    <div className="dashboard-slide" data-slide={index} key={active.path}>
     <div className="dashboard-slide-copy"><h2>{active.name}</h2>{[active.detail,active.hint].map(lines=><p key={lines[0]}>{lines.map(line=><span key={line}>{line}{' '}</span>)}</p>)}</div>
@@ -119,8 +120,16 @@ export function DashboardWidgets({data}:{data:Data}){
    </div>
    <footer className="dashboard-slide-footer">
    <div className="dashboard-slide-controls">{visibleModules.map((item,i)=><button type="button" key={item.path} aria-label={item.name} aria-pressed={i===slideIndex} onClick={()=>setIndex(i)}/>)}
-    <button type="button" className="icon-button" aria-label={playing?'توقف اسلایدر':'پخش اسلایدر'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div><Link className="dashboard-view-link" to={active.path} ariaLabel={'مشاهده '+active.name}>مشاهده<ArrowLeft size={15}/></Link></footer>
+    <button type="button" className="icon-button" aria-label={playing?'توقف اسلایدر':'پخش اسلایدر'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div>{props.linkToModules!==false&&<Link className="dashboard-view-link" to={active.path} ariaLabel={'مشاهده '+active.name}>مشاهده<ArrowLeft size={15}/></Link>}</footer>
   </section>
+ );
+}
+
+export function DashboardWidgets({data}:{data:Data}){
+ const byPath=new Map(destinations(data).map(item=>[item.path,item]));
+ const visits=recent(historyKey(data)).flatMap(path=>{const item=byPath.get(path);return item?[item]:[];});
+ return <div className="dashboard-widgets">
+  <DashboardSlideshow data={data}/>
   <section className="panel dashboard-recent"><h2><History size={18}/>آخرین بازدیدها</h2>
    {visits.length?<ol>{visits.map(item=><li key={item.path}><Link to={item.path}><span>{item.name}</span><small>{item.type}</small></Link></li>)}</ol>:<p className="empty-inline">هنوز بازدیدی ثبت نشده است.</p>}
   </section>

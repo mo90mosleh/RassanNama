@@ -7,3 +7,37 @@
 /* Management actions retain the approved dark treatment; brand accents stay scoped. */
 .chart-header>.primary,.chart-content .primary,.entity-dialog .primary,.section-edit-action.primary,.organization-settings .primary,.namasaz .primary,.process-detail-header>.primary{background:#20364d;color:#fff}
 @media(min-width:761px){.app.sidebar-collapsed>.side .side-bottom{display:block;font-size:0;text-align:center;padding:12px 0}.app.sidebar-collapsed>.side .side-bottom>*{display:none}.app.sidebar-collapsed>.side .side-bottom .candidate-version{display:block;font-size:10px;white-space:nowrap}}
+
+.login-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 20px;
+  width: min(1120px, 100%);
+  margin-inline: auto;
+  padding: 24px;
+}
+.login-layout .dashboard-tour {
+  height: auto;
+  min-height: 380px;
+  max-width: none;
+}
+.login-layout .dashboard-slide-copy p {
+  color: inherit;
+  margin: 0;
+}
+.login-layout .dashboard-slide-copy p + p { margin-block-start: 8px; }
+.login-layout .dashboard-slide-copy p > span { white-space: normal; }
+
+@media (max-width: 760px) {
+  .login-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+    gap: 12px;
+    padding: 12px;
+  }
+  .login-layout .dashboard-tour { min-height: 200px; }
+}
+
+/* The signed-out view has no bottom navigation to reserve space for. */
+#app:has(> .startup > .login-layout) { inset-block-end: 0; }

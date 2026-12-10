@@ -7,6 +7,7 @@ import {authClient, signIn} from './auth';
 import {config} from './api';
 import type {Role} from './types';
 import {Heading, Link, go, errorMessage} from './ui';
+import {DashboardSlideshow} from './DashboardWidgets';
 
 export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:string}) {
   const [pending,setPending]=useState(false);
@@ -28,18 +29,21 @@ export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:st
     }
   }
 
-  return <div className="login-page" dir="rtl"><div className="login-brands" aria-label="نما برای راسان"><img src={namaLogo} alt="نما"/><span aria-hidden="true"/><img src={rassanLogo} alt="راسان"/></div>
-    <Heading title="ورود به نما" description="برای دسترسی به اطلاعات سازمان وارد شوید."/>
-    <section className="panel settings-panel" data-tour="portal-login">
-      <form onSubmit={submit}>
-        <label>نام کاربری یا ایمیل<input name="identifier" type="text" dir="ltr" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false}/></label>
-        <label>رمز عبور<input name="password" type="password" dir="ltr" required maxLength={128} autoComplete="current-password"/></label>
-        {message&&!error&&<p role="status">{message}</p>}
-        {error&&<p className="alert error" role="alert">{error}</p>}
-        <button className="primary" disabled={pending||!authClient}>{pending?'در حال انجام…':'ورود'}</button>
-      </form>
-      {config.passwordRecoveryEnabled&&<Link className="text-button" to="/account/recovery">فراموشی رمز عبور</Link>}
-      <small dir="ltr">v{version}</small>
-    </section>
+  return <div className="login-layout" dir="rtl">
+    <div className="login-page"><div className="login-brands" aria-label="نما برای راسان"><img src={namaLogo} alt="نما"/><span aria-hidden="true"/><img src={rassanLogo} alt="راسان"/></div>
+      <Heading title="ورود به نما" description="برای دسترسی به اطلاعات سازمان وارد شوید."/>
+      <section className="panel settings-panel" data-tour="portal-login">
+        <form onSubmit={submit}>
+          <label>نام کاربری یا ایمیل<input name="identifier" type="text" dir="ltr" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false}/></label>
+          <label>رمز عبور<input name="password" type="password" dir="ltr" required maxLength={128} autoComplete="current-password"/></label>
+          {message&&!error&&<p role="status">{message}</p>}
+          {error&&<p className="alert error" role="alert">{error}</p>}
+          <button className="primary" disabled={pending||!authClient}>{pending?'در حال انجام…':'ورود'}</button>
+        </form>
+        {config.passwordRecoveryEnabled&&<Link className="text-button" to="/account/recovery">فراموشی رمز عبور</Link>}
+        <small dir="ltr">v{version}</small>
+      </section>
+    </div>
+    <DashboardSlideshow linkToModules={false}/>
   </div>;
 }
