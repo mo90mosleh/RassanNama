@@ -31,7 +31,7 @@ export function Login({refresh, message}: {refresh:()=>Promise<Role>;message?:st
 
   return <div className="login-layout" dir="rtl">
     <div className="login-page"><div className="login-brands" aria-label="نما برای راسان"><img src={namaLogo} alt="نما"/><span aria-hidden="true"/><img src={rassanLogo} alt="راسان"/></div>
-      <Heading title="ورود به نما" description="برای دسترسی به اطلاعات سازمان وارد شوید."/>
+      <Heading title="ورود به نما"/>
       <section className="panel settings-panel" data-tour="portal-login">
         <form onSubmit={submit}>
           <label>نام کاربری یا ایمیل<input name="identifier" type="text" dir="ltr" required maxLength={254} autoComplete="username" autoCapitalize="none" spellCheck={false}/></label>
