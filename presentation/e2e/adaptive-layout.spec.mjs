@@ -306,6 +306,21 @@ test('Namasaz opens a working operation with customer feedback disabled', async 
   await expect(page.locator('.feedback-history')).toHaveCount(0);
 });
 
+test('upstream feedback history still opens and closes when enabled', async ({page})=>{
+  await mountDemo(page);
+  await page.route('http://127.0.0.1:4173/',async route=>{
+    const response=await route.fetch();
+    const html=(await response.text()).replace('"feedbackEnabled":false','"feedbackEnabled":true');
+    await route.fulfill({response,body:html});
+  });
+  await page.goto('/#/namasaz');
+  await page.locator('.feedback-history').click();
+  const feedback=page.getByRole('dialog',{name:'یادداشت‌های بازخورد'});
+  await expect(feedback).toBeVisible();
+  await feedback.getByRole('button',{name:'بستن بازخورد'}).click();
+  await expect(feedback).toHaveCount(0);
+});
+
 test('admin toolbars, goals and organization settings fit the requested viewports', async ({page}, info) => {
   await mountDemo(page);
   for (const viewport of [{width:1368,height:743},{width:390,height:844}]) {
