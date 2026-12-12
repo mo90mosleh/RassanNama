@@ -1,6 +1,7 @@
 """Generate a private PostgreSQL rehearsal from table-keyed JSON arrays. Default rolls back."""
 import argparse
 import json
+import os
 import re
 import uuid
 from pathlib import Path
@@ -84,7 +85,7 @@ if __name__ == "__main__":
     parser.add_argument("--namespace",required=True,type=uuid.UUID,help="Stable private deployment namespace")
     parser.add_argument("--apply",action="store_true",help="Emit COMMIT for authorized private staging")
     args = parser.parse_args()
-    statements, counts = sql(json.loads(args.export.read_text()),args.namespace,args.apply)
-    with args.output.open("x") as output:
+    statements, counts = sql(json.loads(args.export.read_text(),parse_float=str),args.namespace,args.apply)
+    with open(args.output,"x",opener=lambda path,flags: os.open(path,flags,0o600)) as output:
         output.write(statements)
     print(json.dumps(counts,sort_keys=True))

@@ -54,6 +54,7 @@ const samplePortraits: Record<number, string> = {
 };
 
 export function withDemoSamples(data: Data): Data {
+  if (!window.__PORTAL_CONFIG__.syntheticFixtures) return data;
   const units = [...data.units], positions = data.positions.map(position=>({...position})), persons = [...data.persons], assignments = [...data.assignments];
   function addPerson(display_name: string, position_id: string, index: number) {
     const person_id = sampleId(3,index);

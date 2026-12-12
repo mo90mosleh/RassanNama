@@ -1,0 +1,13 @@
+# Profile for an isolated Supabase stack. Production settings are private.
+project_id = "rassan-isolated"
+[auth]
+enable_signup = false
+enable_anonymous_sign_ins = false
+[auth.email]
+enable_signup = false
+enable_confirmations = true
+[storage]
+enabled = true
+# The upstream product defines no public asset bucket for customer documents.
+[functions.nama-accounts]
+verify_jwt = false

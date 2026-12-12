@@ -15,8 +15,10 @@ temp = tempfile.TemporaryDirectory()
 root = Path(temp.name)
 shutil.copytree(product, root / "presentation", ignore=shutil.ignore_patterns("node_modules", "dist", "pages", "test-results", "playwright-report"))
 (root / "presentation/node_modules").symlink_to(product / "node_modules", target_is_directory=True)
-shutil.copytree(here.parent, root / "deployment/rassan")
+shutil.copytree(here.parent, root / "deployment/rassan", ignore=shutil.ignore_patterns("node_modules"))
 product = root / "presentation"
+config_file = product / "pages-config.json"
+config_file.write_text(json.dumps({**json.loads(config_file.read_text()), "syntheticFixtures": True, "sessionStorageKey": "rassan-isolated-review-v102"}))
 subprocess.run(["npm", "run", "build"], cwd=product, check=True)
 out = product / "pages"
 snapshot = json.loads((product / "data/nama-demo.json").read_text())

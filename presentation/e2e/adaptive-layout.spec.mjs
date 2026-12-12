@@ -11,6 +11,11 @@ const sizes = [
 ];
 
 async function mountDemo(page, admin = true) {
+  await page.route('http://127.0.0.1:4173/', async route=>{
+    const response=await route.fetch();
+    const html=(await response.text()).replace('"accountLifecycle":true','"accountLifecycle":true,"syntheticFixtures":true');
+    await route.fulfill({response,body:html});
+  });
   // Exercise the real demo UI with repository data. Keep requests local to the test.
   const user = {
     id: '32ed39ec-a99c-49df-a5d4-c804354d0378', email: admin ? 'admin@nama-demo.example' : 'viewer@nama-demo.example',
@@ -290,7 +295,7 @@ test('responsive route /login', async ({page}) => {
   }
 });
 
-test('Namasaz opens a working operation and feedback history opens and closes', async ({page}) => {
+test('Namasaz opens a working operation with customer feedback disabled', async ({page}) => {
   await mountDemo(page);
   await page.goto('/#/namasaz');
   await page.locator('.namasaz-card').first().click();
@@ -298,11 +303,7 @@ test('Namasaz opens a working operation and feedback history opens and closes', 
   await expect(page.locator('.namasaz-fields :is(input, select)').first()).toBeEnabled();
   await expect(page.getByRole('button', {name:'پیش‌نمایش تغییر'})).toBeVisible();
 
-  await page.locator('.feedback-history').click();
-  const feedback = page.getByRole('dialog', {name:'یادداشت‌های بازخورد'});
-  await expect(feedback).toBeVisible();
-  await feedback.getByRole('button', {name:'بستن بازخورد'}).click();
-  await expect(feedback).toHaveCount(0);
+  await expect(page.locator('.feedback-history')).toHaveCount(0);
 });
 
 test('admin toolbars, goals and organization settings fit the requested viewports', async ({page}, info) => {
@@ -779,6 +780,13 @@ test('desktop version, account actions and opaque frozen table headers',async({p
 
 test('general Namayar request sends no record context or personal conversation',async({page})=>{
   await mountDemo(page);
+  // Enable only the intercepted provider to exercise the upstream gateway contract.
+  await page.route('http://127.0.0.1:4173/', async route=>{
+    const response=await route.fetch();
+    const html=(await response.text()).replace('"accountLifecycle":true',
+      '"accountLifecycle":true,"syntheticFixtures":true,"namayarEndpoint":"https://unconfigured.invalid/functions/v1/namayar-gemini"');
+    await route.fulfill({response,body:html});
+  });
   const bodies=[];
   await page.route('**/functions/v1/namayar-gemini',route=>{
     if(route.request().method()==='GET')return route.fulfill({json:{remaining_percent:99}});

@@ -50,7 +50,7 @@ const sampleDates=['2026-05-15','2026-06-15','2026-07-15','2026-08-15','2026-09-
 const sampleVersion=6;
 
 export function initialModel(data:Data):Model {
- if(!config.demoManagement)return empty;
+ if(!config.demoManagement || !config.syntheticFixtures)return empty;
  const cards:Card[]=[],measurements:Measurement[]=[];
  for(const {code,kind,values} of sampleSeries){
   const kpi=data.kpis.find(item=>item.code===code);
@@ -105,7 +105,7 @@ const reportSamples: PowerBiReport[] = [
 ].map(([id,name,area,description])=>({id:'sample-'+id,name,area,description,embed:'',guide:''}));
 
 function visibleReports({reports, hiddenReportIds = []}: Model) {
-  if(!config.demoManagement)return reports;
+  if(!config.demoManagement || !config.syntheticFixtures)return reports;
   const byId=new Map([samplePowerBiReport,...reportSamples].map(report=>[report.id,report]));
   for(const report of reports)byId.set(report.id,report);
   return [...byId.values()].filter(report => !hiddenReportIds.includes(report.id));

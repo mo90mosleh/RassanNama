@@ -18,9 +18,10 @@ export function readEdits(): Partial<EditableData> {
 export function applyDemoEdits(data: Data): Data {
   const edits = readEdits();
   const merged = {...withDemoSamples(data), ...edits};
-  const portraits:Record<string,string> = identity.portraits;
-  return {...merged, organization:{...merged.organization,logo_data_url:merged.organization.logo_data_url || identity.logo},
-    persons:merged.persons.map(person=>({...person,avatar_data_url:person.avatar_data_url || portraits[person.id]})), governance: {...sampleGovernance(data), ...edits.governance}, user: demoAdminActive()
+  const config = window.__PORTAL_CONFIG__;
+  const portraits:Record<string,string> = config.syntheticFixtures ? identity.portraits : {};
+  return {...merged, organization:{...merged.organization,logo_data_url:merged.organization.logo_data_url || config.demoCompanyLogo || identity.logo},
+    persons:merged.persons.map(person=>({...person,avatar_data_url:person.avatar_data_url || portraits[person.id]})), governance: {...sampleGovernance(data), ...data.governance, ...edits.governance}, user: demoAdminActive()
     ? {name: 'مدیر دمو', email: '', role: 'ADMIN'}
     : data.user};
 }

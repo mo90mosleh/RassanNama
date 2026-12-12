@@ -53,6 +53,7 @@ const sampleClassifications: Record<string, string> = {
 };
 
 export function sampleGovernance(data: Data) {
+  if (!window.__PORTAL_CONFIG__.syntheticFixtures) return {};
   const valid = new Set(data.positions.map(position => position.id));
   return Object.fromEntries(data.nodes.flatMap(node => {
     const sample = samples[node.code as keyof typeof samples];
