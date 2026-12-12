@@ -40,6 +40,8 @@
     if (!user || req.headers.get('authorization') !== 'Bearer '+token) return reply({},401);
     if (path === '/auth/v1/user') return reply(user);
     if (path === '/auth/v1/logout') { user = null; return reply({}); }
+    if (path === '/rest/v1/rpc/nama_demo_session_access') return reply({active:true,admin:user.app_metadata.nama_demo_admin});
+    if (path === '/rest/v1/rpc/nama_demo_my_positions') return reply([]);
     if (path === '/rest/v1/rpc/nama_demo_claim_account') return reply(null);
     if (path === '/rest/v1/rpc/nama_demo_authenticated_snapshot') return reply(await load('review-data.json'));
     if (path === '/rest/v1/nama_demo_okr') {
