@@ -1,12 +1,15 @@
+import {config} from '../api';
+import type {Data} from '../types';
 import {portfolioIsValid, withoutProcessLinks, type OkrPortfolio} from './model';
 
-export function loadPortfolio(orgId: string, _orgName: string, canEdit: boolean): OkrPortfolio {
+const empty: OkrPortfolio = {cycles: [], objectives: [], keyResults: [], checkins: []};
+
+export function loadPortfolio(data: Data): OkrPortfolio {
+  if (config.demoManagement) return data.okr?.portfolio ?? empty;
   try {
-    const saved = canEdit ? localStorage.getItem('nama-okr-workspace-v1:' + orgId) : null;
-    if (saved) {
-      const value: unknown = JSON.parse(saved);
-      if (portfolioIsValid(value)) return withoutProcessLinks(value);
-    }
-  } catch {}
-  return {cycles: [], objectives: [], keyResults: [], checkins: []};
+    const saved = data.user.role === 'ADMIN' ? localStorage.getItem('nama-okr-workspace-v1:' + data.organization.id) : null;
+    const value: unknown = saved && JSON.parse(saved);
+    if (portfolioIsValid(value)) return withoutProcessLinks(value);
+  } catch {/* Browser storage unavailable. */}
+  return empty;
 }

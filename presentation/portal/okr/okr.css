@@ -228,7 +228,7 @@
 
 
 /* Chronological OKR status: progress bars keep their independent red/yellow/green bands. */
-.okr-workspace .okr-status.is-neutral{background:#f0f2f5;color:#687787}
+.okr-status.is-neutral{background:#f0f2f5;color:#687787}
 .okr-workspace .okr-pace-detail{font-size:11px;line-height:1.85;color:var(--text-secondary,var(--okr-muted))}
 .okr-workspace .okr-pace-detail b{color:var(--ink);font-variant-numeric:tabular-nums}
 .okr-workspace .okr-card-expected{font-size:10px;line-height:1.6;color:var(--text-secondary,var(--okr-muted))}
@@ -426,21 +426,4 @@ button.okr-metric:hover, button.okr-info-row:hover { background: #eef6f4; }
 
 @media(max-width:760px) {
  .okr-goal-toolbar .okr-expand-results { grid-column:2; }
-}
-
-.okr-workspace .workspace-tab-label-short { display:none; }
-@media(max-width:760px) {
- .okr-workspace .workspace-tab-label { display:none; }
- .okr-workspace .workspace-tab-label-short { display:inline; }
- .okr-workspace .okr-goal-toolbar {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(96px,auto);
-  gap:6px;
- }
- .okr-goal-toolbar .okr-search { min-width:0; width:100%; }
- .okr-goal-toolbar .okr-search input::placeholder { font-size:13px; }
- .okr-goal-toolbar select { min-width:0; width:100%; }
- .okr-goal-toolbar .okr-view-toggle { flex-wrap:nowrap; justify-self:start; }
- .okr-goal-toolbar .okr-view-toggle>button { min-width:44px; min-height:44px; padding:0; }
- .okr-goal-toolbar .okr-view-toggle>button>span { display:none; }
 }

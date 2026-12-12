@@ -33,7 +33,7 @@ export default {async fetch(request,env){try{
   const get=(table,select,order='')=>rest(env,table,'select='+select+'&'+(table==='organizations'?'id':'organization_id')+'=eq.'+ORG+order,{headers});
   const [orgs,units,nodes,kpis,links,documents,profiles]=await Promise.all([
    get('organizations','id,name,display_name,primary_color,logo_data_url'),get('org_units','id,name,parent_id,code,sort_order','&order=sort_order'),
-   get('process_nodes',env.PRESENTATION_ORG_ID?'*':'id,parent_id,kind,classification,code,name,summary,owner_org_unit_id','&order=code'),
+   get('process_nodes',env.PRESENTATION_ORG_ID?'*':'id,parent_id,kind,classification,code,name,summary,owner_org_unit_id,created_at,updated_at','&order=code'),
    get('kpis','*','&order=code'),get('process_kpis','process_id,kpi_id'),get('documents',env.PRESENTATION_ORG_ID?'id,title,process_id,doc_type,external_url,content_status,content_revision':'id,title'),get('process_profiles','*')]);
   if(!orgs.length)throw new ApiError(503,'اطلاعات سازمان در دسترس نیست.');
   let positions=[],persons=[],assignments=[],references=[],relations=[],requirements=[];
@@ -65,7 +65,7 @@ export default {async fetch(request,env){try{
  if(url.pathname==='/favicon.ico')return new Response(Uint8Array.from(atob(FAVICON_ICO),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/x-icon','Cache-Control':'public,max-age=86400'}});
  if(url.pathname==='/favicon.svg')return new Response(FAVICON_SVG,{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public,max-age=86400'}});
  if(url.pathname==='/apple-touch-icon.png')return new Response(Uint8Array.from(atob(APPLE_ICON),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'public,max-age=86400'}});
- return new Response(request.method==='HEAD'?null:HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"}});
+ return new Response(request.method==='HEAD'?null:HTML,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src https://app.powerbi.com; frame-ancestors 'self'; base-uri 'none'; form-action 'self'"}});
  }catch(error){if(error instanceof ApiError)return json({error:error.message},error.status);console.error('Portal request failed',error?.name);return json({error:'ارتباط با سامانه برقرار نشد؛ دوباره تلاش کنید.'},500);}}};
 const HTML='__PORTAL_HTML__';
 

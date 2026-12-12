@@ -2,10 +2,15 @@ import{withinScope,refusalReply}from'./scope';
 import type{AllowedData,PageContext,Reply,AssistantLink}from'./types';
 import{validateReplyLinks,validInternalRoute}from'./router';
 
-const ENDPOINT='https://oozwypufxjkpamkdygjm.supabase.co/functions/v1/namayar-groq-test';
+const demoEndpoint=window.__PORTAL_CONFIG__.namayarEndpoint;
+const demoKey=window.__PORTAL_CONFIG__.namayarAnonKey;
+const ENDPOINT=demoEndpoint??'/api/namayar';
+const gatewayHeaders=demoEndpoint&&demoKey
+  ? {apikey:demoKey,Authorization:'Bearer '+demoKey}
+  : undefined;
 export async function fetchSharedQuota():Promise<number|null>{
   try{
-    const res=await fetch(ENDPOINT,{cache:'no-store'});
+    const res=await fetch(ENDPOINT,{cache:'no-store',headers:gatewayHeaders});
     if(!res.ok)return null;
     const data=await res.json();
     return typeof data.remaining_percent==='number'?Math.max(0,Math.min(100,data.remaining_percent)):null;
@@ -20,7 +25,7 @@ export class DisabledLLMAdapter implements LLMAdapter{
   readonly enabled=false;
   async answer():Promise<Reply>{throw Error('اتصال مدل زبانی پیکربندی نشده است.');}
 }
-export class GroqPilotAdapter implements LLMAdapter{
+export class GatewayLLMAdapter implements LLMAdapter{
   readonly enabled=true;
   async answer(question:string,context:PageContext,data:AllowedData,signal:AbortSignal,history:HistoryMessage[]=[],onDelta?:(text:string)=>void):Promise<Reply>{
     if(!withinScope(data,context,question))return refusalReply();
@@ -28,10 +33,10 @@ export class GroqPilotAdapter implements LLMAdapter{
     try{
       result=await fetch(ENDPOINT,{
         method:'POST',mode:'cors',credentials:'omit',
-        headers:{'Content-Type':'application/json'},
+        headers:{...gatewayHeaders,'Content-Type':'application/json'},
         body:JSON.stringify({
           question:question.slice(0,1200),
-          context:{path:context.path,pageType:context.pageType,title:context.title,entity:context.entity},
+          context:{pageType:context.pageType},
           history:history.slice(-6).map(m=>({role:m.role,content:m.content.slice(0,600)})),stream:Boolean(onDelta)
         }),signal
       });
@@ -81,7 +86,7 @@ export class GroqPilotAdapter implements LLMAdapter{
   }
 }
 
-// Retained backward-compatible, same-origin adapter; not used by the public Groq pilot.
+// Retained backward-compatible, same-origin adapter; available for same-origin backends.
 export class BackendLLMAdapter implements LLMAdapter{
   readonly enabled=true;
   constructor(private endpoint:string,private fetcher:typeof fetch=fetch){
@@ -91,7 +96,7 @@ export class BackendLLMAdapter implements LLMAdapter{
     if(!withinScope(data,context,question))return refusalReply();
     const res=await this.fetcher(this.endpoint,{
       method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question:question.slice(0,1200),context:{path:context.path,pageType:context.pageType,entity:context.entity}}),signal
+      body:JSON.stringify({question:question.slice(0,1200),context:{pageType:context.pageType}}),signal
     });
     if(!res.ok)throw Error('ارتباط با دستیار سرور انجام نشد.');
     const raw=await res.json() as Record<string,unknown>;
@@ -102,4 +107,6 @@ export class BackendLLMAdapter implements LLMAdapter{
   }
 }
 
-export const llmAdapter:LLMAdapter=new GroqPilotAdapter();
+export const llmAdapter:LLMAdapter=window.__PORTAL_CONFIG__.demoManagement&&!demoEndpoint
+  ? new DisabledLLMAdapter()
+  : new GatewayLLMAdapter();

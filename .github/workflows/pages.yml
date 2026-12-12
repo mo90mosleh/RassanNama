@@ -1,0 +1,124 @@
+name: Responsive checks and GitHub Pages
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  responsive:
+    name: Responsive and functional regression tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    outputs:
+      stylesheet: ${{ steps.build.outputs.stylesheet }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: presentation/package-lock.json
+      - run: npm ci
+        working-directory: presentation
+      - name: Account policy unit tests
+        run: npm test
+        working-directory: presentation
+      - name: Account backend check, lint and tests
+        working-directory: presentation/supabase/functions/nama-accounts
+        run: |
+          npx --yes deno@2.9.6 check --frozen index.ts
+          npx --yes deno@2.9.6 lint
+          npx --yes deno@2.9.6 test --frozen --allow-env
+      - name: Account schema and RLS verification
+        env:
+          ACCOUNT_TEST_DATABASE: ${{ job.services.postgres.id }}
+        run: bash scripts/check-account-database.sh "$ACCOUNT_TEST_DATABASE"
+        working-directory: presentation
+      - name: Type check and build
+        id: build
+        working-directory: presentation
+        run: |
+          npm run typecheck
+          npm run build
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {appendFileSync, existsSync, readFileSync} from 'node:fs';
+          const stylesheet = readFileSync('pages/index.html', 'utf8').match(/assets\/main-[\w-]+\.css/)?.[0];
+          assert(stylesheet && existsSync('pages/' + stylesheet), 'Pages stylesheet is missing.');
+          appendFileSync(process.env.GITHUB_OUTPUT, `stylesheet=${stylesheet}\n`);
+          JS
+      - name: Install Chromium
+        run: bash scripts/setup-ci-browser.sh
+        working-directory: presentation
+      - name: Verify route coverage and run the complete browser suite
+        run: |
+          node scripts/check-route-coverage.mjs
+          npm run test:e2e
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const {stats} = JSON.parse(readFileSync('test-results/results.json', 'utf8'));
+          assert(stats.expected >= 33, 'The regression suite must execute at least 33 passing tests.');
+          assert.equal(stats.skipped + stats.unexpected + stats.flaky, 0, 'Every browser test must run and pass.');
+          console.log(`::notice::Verified ${stats.expected} passing browser tests with zero skipped, failed or flaky tests.`);
+          JS
+        working-directory: presentation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: responsive-layout-${{ github.run_attempt }}
+          path: |
+            presentation/test-results/
+            presentation/playwright-report/
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: presentation/pages
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: responsive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: presentation/package-lock.json
+      - run: npm ci && bash scripts/setup-ci-browser.sh
+        working-directory: presentation
+      - name: Verify the deployed build and live sign-in screen
+        working-directory: presentation
+        env:
+          NAMA_DEMO_URL: ${{ steps.deploy.outputs.page_url }}
+          NAMA_EXPECTED_STYLESHEET: ${{ needs.responsive.outputs.stylesheet }}
+        run: node scripts/smoke-live-demo.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: live-demo-smoke-${{ github.run_attempt }}
+          path: presentation/test-results/

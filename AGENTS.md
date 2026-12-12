@@ -1,14 +1,9 @@
-# Codex Project Instructions
+# Adaptive Full-Viewport Layout Standard
 
-Read `START_HERE.md`, `PRD_v0.5.md`, `CODEX_MASTER_PROMPT.md`, `CODEX_PHASE_PROMPTS.md`, `DATA_MODEL.md`, and `ACCEPTANCE_CRITERIA.md` before making changes.
-
-## Scope for the first implementation task
-- Implement **Phase 1 only** from `CODEX_PHASE_PROMPTS.md`.
-- Start with an empty business database; migrations must create schema only.
-- Do **not** create demo/sample data or import Rassan's 47 workflows.
-- First-run admin and organization are created only from an explicit onboarding form, never as a seed.
-- Ensure persistent storage, authorization checks, RTL Persian layout, and truthful empty states.
-- Do not build a BPMN execution engine; use existing open-source visual libraries in later phases.
-- Do not claim downstream phases are complete unless implemented and tested.
-
-See `WIREFRAME_SPEC.md` and `wireframe/index.html` for the intended UI without treating illustrative labels as seed content.
+- Follow [the adaptive layout standard](docs/ADAPTIVE_LAYOUT_STANDARD.md) for all new pages and major components.
+- Reuse the shared shell, layout primitives and responsive tokens. Avoid unnecessary fixed dimensions and independent page-specific layout systems.
+- Preserve desktop and mobile responsiveness, RTL and existing functionality when changing visuals.
+- Test layout behavior after modifying existing pages. Update responsive regression tests when adding pages or major components.
+- Run the full Playwright suite on every push and pull request. Responsive and functional regressions must fail the CI check before Pages can deploy.
+- Add executable desktop and mobile coverage for each new route and routed mode. Keep the route coverage checker in sync with any dispatch changes.
+- Preserve existing feature assertions. Extend them for changed interactions and review the CI HTML report, screenshots, and traces when checks fail.

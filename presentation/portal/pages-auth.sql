@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS portal_auth.owner_emails(email text PRIMARY KEY CHECK
 ALTER TABLE portal_auth.owner_emails ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON portal_auth.owner_emails FROM PUBLIC,anon,authenticated;
 -- Deployment authorization configuration, not a user or a business seed.
-INSERT INTO portal_auth.owner_emails(email,organization_id)VALUES('mo90mosleh@gmail.com','8847c22d-0282-5b07-80b1-d34bc41a4efa')ON CONFLICT(email)DO NOTHING;
 CREATE TABLE IF NOT EXISTS public.portal_memberships(organization_id uuid NOT NULL REFERENCES public.organizations(id),user_id uuid NOT NULL REFERENCES auth.users(id)ON DELETE CASCADE,role text NOT NULL CHECK(role IN('ADMIN','VIEWER')),PRIMARY KEY(organization_id,user_id));
 CREATE INDEX IF NOT EXISTS portal_membership_user_scope ON public.portal_memberships(user_id,organization_id);
 ALTER TABLE public.portal_memberships ENABLE ROW LEVEL SECURITY;

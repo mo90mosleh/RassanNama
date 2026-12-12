@@ -1,5 +1,5 @@
 {
-  "url": "https://oozwypufxjkpamkdygjm.supabase.co",
-  "publishableKey": "sb_publishable_AzqQcS2qn4K7i2Pw6QQCUA_GhBd6era",
-  "feedbackEnabled": false
+  "accountLifecycle": true,
+  "namayarEndpoint": "https://fntidoyddwhwncplocno.supabase.co/functions/v1/namayar-gemini",
+  "namayarAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZudGlkb3lkZHdod25jcGxvY25vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5ODA4ODgsImV4cCI6MjExMDU1Njg4OH0.M5P43iE_mnNGAiLLaswJvFGQcJutwdBptX2V_ossJGI"
 }

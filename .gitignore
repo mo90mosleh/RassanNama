@@ -1,11 +1,7 @@
 node_modules/
-dist/
-build/
-.next/
-coverage/
+presentation/dist/
+presentation/pages/
 .env
 .env.*
-!.env.example
-*.log
-.DS_Store
-*.local
+presentation/test-results/
+presentation/playwright-report/

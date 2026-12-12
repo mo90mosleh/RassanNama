@@ -1,31 +1,40 @@
-# OrgDocsManagementSystem
+# NamaPlatform
 
-A self-hostable, organization-independent platform for organization charts, process architecture, process documentation, and KPI management.
+دموی فارسی و نما برای شرکت فرضی تولید و فروش تجهیزات «پارس تجهیز آریا».
 
-## Current status
+برای دیدن نسخه آماده، در پوشه `presentation` اجرا کنید:
 
-**Specification and wireframe only.** No application code has been developed yet.
+```sh
+python -m http.server 8080 --bind 127.0.0.1 --directory pages
+```
 
-## Begin with Codex
+نشانی: http://127.0.0.1:8080/
 
-1. Read [`START_HERE.md`](START_HERE.md) and [`PRD_v0.5.md`](PRD_v0.5.md).
-2. Review [`DATA_MODEL.md`](DATA_MODEL.md), [`IA_SITEMAP.md`](IA_SITEMAP.md), [`WIREFRAME_SPEC.md`](WIREFRAME_SPEC.md), and [`ACCEPTANCE_CRITERIA.md`](ACCEPTANCE_CRITERIA.md).
-3. Follow [`CODEX_MASTER_PROMPT.md`](CODEX_MASTER_PROMPT.md) and **Phase 1 only** in [`CODEX_PHASE_PROMPTS.md`](CODEX_PHASE_PROMPTS.md).
-4. Use [`wireframe/index.html`](wireframe/index.html) only as a visual design reference.
+مسیر ارائه: چارت سازمانی ← ثبت سفارش ← برنامه‌ریزی و تولید ← کنترل کیفیت ← تحویل. در صفحه شاخص‌ها «تحویل کامل و به‌موقع» و در OKR هدف متناظر و تاریخچه ثبت پیشرفت را ببینید.
 
-## Essential constraints
+داده مستقل در `presentation/data/nama-demo.sqlite3` قرار دارد. دموی عمومی GitHub Pages از خروجی JSON همین مخزن استفاده می‌کند. برای بازسازی پس از تغییر داده نمونه، در `presentation` اجرا کنید:
 
-- **ZERO BUSINESS DATA AT INITIAL INSTALL:** No sample organizations, process records, people, KPI records, or demo/fixture seed data.
-- **Do not import the 47 Rassan workflow entries.** Those are unreviewed workflows, not approved process definitions.
-- Create the first administrator and organization only through explicit, secure first-run onboarding.
-- Build a generic product. Do not hardcode Rassan branding, organizational structure or integrations.
-- KPI management is part of MVP version 1; OKR management comes later.
-- Use proven open-source components for chart visualization and BPMN editing; **do not develop a workflow execution engine**.
+```sh
+python scripts/seed_demo.py
+npm ci
+npm run typecheck
+npm run build
+```
 
-> Nothing in this repository is a deployed application or an existing set of business records. It is the implementation blueprint.
+در دموی عمومی، نمای مشاهده‌گر بدون ورود باز می‌شود. دکمهٔ «فضای مدیریت» ورود مدیر را باز می‌کند. ویرایش‌ها در مرورگر فعلی ذخیره می‌شوند. نمایار در این نسخه از راهنمای داخلی و داده‌های دمو پاسخ می‌دهد.
 
-## ارائهٔ عمومی راسان
+استقرار چندکاربره و ذخیره ویرایش‌ها در سرور به پیکربندی جداگانه نیاز دارند.
 
-[باز کردن ارائه در GitHub Pages](https://mo90mosleh.github.io/OrgDocsManagementSystem-/) — ۴۴ فرآیند، شناسنامه‌ها، شاخص‌ها، ارجاع اسناد و ابزار بازخورد. کد ارائه در `presentation/` و [راهنمای انتشار](presentation/docs/github-pages.md) است. ارائهٔ عمومی از دادهٔ نسخه‌بندی‌شدهٔ بستهٔ مالک استفاده می‌کند و برای نمایش به Render/Supabase وابسته نیست. این انتشار جایگزین مخزن دموی جدا می‌شود.
+## حساب‌های شخصی دمو
 
-ورود مدیریتی Pages: [صفحهٔ ورود](https://mo90mosleh.github.io/OrgDocsManagementSystem-/#/login). [راهنمای حساب مالک و دسترسی](presentation/docs/pages-auth.md) و [تغییرات شناسنامهٔ فرآیند](presentation/docs/feedback-2026-11-09.md).
+در منوی حساب، «فضای مدیریت» و سپس «مدیریت کاربران» را باز کنید. همهٔ اشخاص چارت به‌صورت خودکار در فهرست کاربران آمده‌اند. مدیر در ردیف هر شخص ایمیل و روش ورود را تنظیم می‌کند. نمای مشاهده‌گر برای کسانی که وارد حساب شخصی نشده‌اند در دسترس است. در ورود مستقل، خود فرد از «ورود به حساب شخصی» پیوند یک‌بارمصرف دریافت می‌کند. برای افراد آزمایشی از رکوردهای موجود در چارت منتشرشده استفاده کنید تا شناسهٔ فرد روی همهٔ دستگاه‌ها موجود باشد.
+
+مهاجرت `presentation/supabase/migrations/20261130201000_nama_demo_accounts.sql` جدول اتصال حساب و تنظیمات شخصی را در پروژهٔ Supabase دمو ایجاد می‌کند. برای تحویل پیوند ورود، ارسال ایمیل Auth و نشانی برگشت Pages را در همان پروژه تنظیم کنید. در محیط عمومی SMTP سفارشی لازم است.
+
+### ورود سازمانی
+
+ارائه‌دهندهٔ SAML را در Supabase Auth برای AD FS یا Microsoft Entra ID سازمان تنظیم کنید. شناسهٔ ارائه‌دهنده را با کلید `demoSsoProviderId` به `presentation/pages-config.json` اضافه و دمو را دوباره منتشر کنید. نشانی بازگشت دمو باید در فهرست مجاز Auth باشد. سپس مدیر هنگام ثبت حساب، «حساب سازمانی» را انتخاب می‌کند و ایمیل تأییدشدهٔ ارائه‌دهنده را وارد می‌کند. در اولین ورود، شناسهٔ حساب تأییدشده به فرد چارت متصل می‌شود. این جریان ورود سازمانی و ثبت دستی تطبیق را پوشش می‌دهد. همگام‌سازی خودکار کاربران و گروه‌های دایرکتوری و مجوزهای سمت و واحد در این مرحله پیاده‌سازی نشده‌اند.
+
+## مدیریت چرخهٔ حساب
+
+راهنمای راه‌اندازی، SMTP و بازگشت نسخه در [مستندات چرخهٔ حساب](docs/NAMA_ACCOUNT_LIFECYCLE.md) آمده است.

@@ -1,2 +1,24 @@
 import {defineConfig} from '@playwright/test';
-export default defineConfig({testDir:'tests/browser',workers:1,retries:0,reporter:'list',use:{baseURL:'http://127.0.0.1:4175'+(process.env.PAGES_BASE_PATH||'/OrgDocsManagementSystem-demo/'),headless:true,launchOptions:{executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',args:['--no-sandbox']},trace:'retain-on-failure'},webServer:{command:'node scripts/preview-pages.mjs',url:'http://127.0.0.1:4175'+(process.env.PAGES_BASE_PATH||'/OrgDocsManagementSystem-demo/'),reuseExistingServer:false}});
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  workers: 2,
+  forbidOnly: Boolean(process.env.CI),
+  reporter: [
+    ['list'],
+    ['html', {open: 'never'}],
+    ['json', {outputFile: 'test-results/results.json'}],
+    ['junit', {outputFile: 'test-results/results.xml'}],
+  ],
+  use: {
+    baseURL: 'http://127.0.0.1:4173',
+    launchOptions: {executablePath: process.env.NAMA_CHROMIUM_PATH},
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+  },
+  webServer: {
+    command: 'python3 -m http.server 4173 --bind 127.0.0.1 --directory pages',
+    url: 'http://127.0.0.1:4173',
+  },
+});

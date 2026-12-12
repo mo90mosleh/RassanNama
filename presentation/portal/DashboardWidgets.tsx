@@ -1,3 +1,5 @@
+import {MyGoals} from './MyGoals';
+import {mayViewOkr} from './demo-access';
 import orgArt from './assets/slide-org.jpg';
 import processArt from './assets/slide-process.jpg';
 import kpiArt from './assets/slide-kpi.jpg';
@@ -8,7 +10,7 @@ import {useEffect,useState} from 'react';
 import {Search,History,ChartNoAxesCombined,Target,Pause,Play,UserRound,BriefcaseBusiness,Building2,BookOpen,Files,ArrowLeft,CalendarDays,Clock3} from 'lucide-react';
 import {ProcessIcon} from './ProcessIcon';
 import {normalizeSearch} from './architecture-navigation';
-import {availablePowerBiReports} from './kpi-monitoring-storage';
+import {availablePowerBiReports} from './KpiMonitoring';
 import {loadPortfolio} from './okr/portfolio-storage';
 import type {Data} from './types';
 import {Link} from './ui';
@@ -19,6 +21,7 @@ const modules = [
  {path:'/kpis',name:'شاخص‌ها',art:kpiArt,detail:['تعریف، تناوب سنجش و منبع دادهٔ هر شاخص را','در شناسنامه ببینید و مقادیر ثبت‌شده را مرور کنید.'],hint:['بازهٔ زمانی را انتخاب کنید و روند شاخص را','با هدف تعریف‌شده برای دورهٔ فعال مقایسه کنید.']},
  {path:'/okr',name:'OKR',art:okrArt,detail:['در نقشهٔ استراتژی ببینید اهداف دپارتمان‌ها','چطور به اهداف سازمان و نتایج کلیدی وصل‌اند.'],hint:['پیشرفت نتایج کلیدی را در طول دوره دنبال کنید','و ببینید کدام هدف‌ها به پیگیری نیاز دارند.']},
 ];
+const visibleModules = (data: Data) => modules.filter(module=>module.path!=='/okr'||mayViewOkr(data));
 const mainPaths=new Set(modules.map(module=>module.path));
 const todayFormat=new Intl.DateTimeFormat('fa-IR-u-ca-persian',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Tehran'});
 
@@ -41,9 +44,9 @@ function chartPath(kind:string,id:string) {
  return '/organization/chart?'+new URLSearchParams({kind,node:id});
 }
 function destinations(data:Data) {
- const goals=loadPortfolio(data.organization.id,data.organization.name,data.user.role==='ADMIN').objectives;
+ const goals=loadPortfolio(data).objectives;
  return [
-  ...modules.map(({path,name})=>({path,name,type:'بخش'})),
+  ...visibleModules(data).map(({path,name})=>({path,name,type:'بخش'})),
   {path:'/process-map',name:'نقشه فرآیندها',type:'بخش'},
   {path:'/process-governance/apqc',name:'طبقه‌بندی APQC',type:'بخش'},
   {path:'/kpis?tab=profiles',name:'شناسنامهٔ شاخص‌ها',type:'بخش'},
@@ -84,7 +87,7 @@ export function DashboardSearch({data}:{data:Data}){
  })
   .sort((a,b)=>Number(normalizeSearch(b.name)===term)-Number(normalizeSearch(a.name)===term)).slice(0,12):[];
  return <div className="dashboard-search" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}} onKeyDown={e=>{if(e.key==='Escape')setOpen(false);}}>
-  <label><Search size={21}/><input type="search" aria-label="جست‌وجو در نما" placeholder="جست‌وجوی شخص، سمت، دپارتمان و محتوای نما…" value={query} onFocus={()=>setOpen(true)} onChange={e=>{setQuery(e.target.value);setOpen(true);}}/></label>
+  <label><Search size={21}/><input type="search" aria-label="جست‌وجو در نما" placeholder="جست‌وجو در نما" value={query} onFocus={()=>setOpen(true)} onChange={e=>{setQuery(e.target.value);setOpen(true);}}/></label>
   {open&&term&&<div className="panel dashboard-search-results" aria-label="نتایج جست‌وجو">
    {matches.map(item=>{const Icon=searchIcons[item.type as keyof typeof searchIcons];return <Link key={item.path} to={item.path}><span><Icon size={17} aria-hidden="true"/>{item.name}</span><small>{item.type}</small></Link>;})}
    {!matches.length&&<p className="empty-inline">نتیجه‌ای پیدا نشد.</p>}
@@ -92,28 +95,37 @@ export function DashboardSearch({data}:{data:Data}){
  </div>;
 }
 
-export function DashboardWidgets({data}:{data:Data}){
+export function DashboardSlideshow({data, linkToModules = true}:{data:Data; linkToModules?:boolean}){
  const [index,setIndex]=useState(0);
  const [playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
  useEffect(()=>{
   if(!playing)return;
-  const timer=window.setInterval(()=>setIndex(value=>(value+1)%modules.length),8000);
+  const timer=window.setInterval(()=>setIndex(value=>(value+1)%(linkToModules?visibleModules(data).length:modules.length)),8000);
   return ()=>window.clearInterval(timer);
- },[playing,index]);
- const active=modules[index];
- const byPath=new Map(destinations(data).map(item=>[item.path,item]));
- const visits=recent(data).flatMap(path=>{const item=byPath.get(path);return item?[item]:[];});
- return <div className="dashboard-widgets">
+ },[playing,index,data]);
+ const slides=linkToModules?visibleModules(data):modules;
+ const selectedIndex=index%slides.length;
+ const active=slides[selectedIndex];
+ return (
   <section className="panel dashboard-tour" aria-label="آشنایی با بخش‌های نما">
-   <div className="dashboard-slide" data-slide={index} key={active.path}>
+   <div className="dashboard-slide" data-slide={selectedIndex} key={active.path}>
     <div className="dashboard-slide-copy"><h2>{active.name}</h2>{[active.detail,active.hint].map(lines=><p key={lines[0]}>{lines.map(line=><span key={line}>{line}{' '}</span>)}</p>)}</div>
     <img className="dashboard-slide-art" src={active.art} width={560} height={560} alt=""/>
    </div>
    <footer className="dashboard-slide-footer">
-   <div className="dashboard-slide-controls">{modules.map((item,i)=><button type="button" key={item.path} aria-label={item.name} aria-pressed={i===index} onClick={()=>setIndex(i)}/>)}
-    <button type="button" className="icon-button" aria-label={playing?'توقف اسلایدر':'پخش اسلایدر'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div><Link className="dashboard-view-link" to={active.path} ariaLabel={'مشاهده '+active.name}>مشاهده<ArrowLeft size={15}/></Link></footer>
+   <div className="dashboard-slide-controls">{slides.map((item,i)=><button type="button" key={item.path} aria-label={item.name} aria-pressed={i===selectedIndex} onClick={()=>setIndex(i)}/>)}
+    <button type="button" className="icon-button" aria-label={playing?'توقف اسلایدر':'پخش اسلایدر'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>}</button></div>{linkToModules&&<Link className="dashboard-view-link" to={active.path} ariaLabel={'مشاهده '+active.name}>مشاهده<ArrowLeft size={15}/></Link>}</footer>
   </section>
-  <section className="panel dashboard-recent"><h2><History size={18}/>آخرین بازدیدها</h2>
+ );
+}
+
+export function DashboardWidgets({data}:{data:Data}){
+ const byPath=new Map(destinations(data).map(item=>[item.path,item]));
+ const visits=recent(data).flatMap(path=>{const item=byPath.get(path);return item?[item]:[];});
+ const hasGoals = Boolean(data.myGoals || data.user.personId || data.user.role==='ADMIN');
+ return <div className={'dashboard-widgets layout-grow'+(hasGoals?' layout-split':' dashboard-widgets-single')}>
+  {hasGoals && <MyGoals data={data}/>}
+  <section className="panel dashboard-recent layout-column"><h2><History size={18}/>آخرین بازدیدها</h2>
    {visits.length?<ol>{visits.map(item=><li key={item.path}><Link to={item.path}><span>{item.name}</span><small>{item.type}</small></Link></li>)}</ol>:<p className="empty-inline">هنوز بازدیدی ثبت نشده است.</p>}
   </section>
  </div>;
