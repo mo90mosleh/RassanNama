@@ -1,1 +1,0 @@
-import{a,b}from"./chunk-JO2ISU7J.js";import"./chunk-3TAZZEKK.js";import"./chunk-5SLTHK5C.js";import"./chunk-LZVWOKEV.js";import"./chunk-PGQRU6NB.js";export{a as GovernanceOverview,b as ProcessGovernance};
