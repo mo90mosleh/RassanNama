@@ -20,7 +20,7 @@ async function mountDemo(page, admin = true) {
     access_token: 'fixture-only', refresh_token: 'fixture-only',
     expires_at: Math.floor(Date.now() / 1000) + 3600, user,
   })), user);
-  await page.route('https://fntidoyddwhwncplocno.supabase.co/**', route => {
+  await page.route('https://unconfigured.invalid/**', route => {
     const path = new URL(route.request().url()).pathname;
     const responses = {
       '/auth/v1/user': user,
@@ -31,7 +31,7 @@ async function mountDemo(page, admin = true) {
     return route.fulfill({json: Object.hasOwn(responses, path) ? responses[path] : []});
   });
   await page.route('https://**/*', route =>
-    new URL(route.request().url()).hostname.endsWith('.supabase.co') ? route.fallback() : route.abort());
+    new URL(route.request().url()).hostname === 'unconfigured.invalid' ? route.fallback() : route.abort());
 }
 
 async function mountStandardViewer(page, authEnabled = false) {
@@ -511,8 +511,8 @@ async function lifecycleFixture(page, options = {}) {
   if (options.signedIn !== false) await mountDemo(page, options.admin ?? true);
   const calls = [];
   const accounts = [];
-  await page.route('https://fntidoyddwhwncplocno.supabase.co/rest/v1/nama_demo_accounts?*',route=>route.fulfill({json:accounts}));
-  await page.route('https://fntidoyddwhwncplocno.supabase.co/functions/v1/nama-accounts', async route=>{
+  await page.route('https://unconfigured.invalid/rest/v1/nama_demo_accounts?*',route=>route.fulfill({json:accounts}));
+  await page.route('https://unconfigured.invalid/functions/v1/nama-accounts', async route=>{
     const {action,personId,username,email,active,recipient,recoveryToken} = route.request().postDataJSON();
     calls.push(action);
     if (action === 'create') {

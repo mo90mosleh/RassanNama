@@ -2,7 +2,7 @@ import {createClient} from '@supabase/supabase-js';
 
 export const VIEWER_EMAIL='viewer@nama-demo.example';
 const loginEmail='admin@nama-demo.example';
-export const demoAuth=createClient('https://fntidoyddwhwncplocno.supabase.co','sb_publishable_MBreIn70GkKhVux0ntnkhA_nxRv6eLI',{
+export const demoAuth=createClient(window.__PORTAL_CONFIG__.url ?? 'https://unconfigured.invalid',window.__PORTAL_CONFIG__.publishableKey ?? 'unconfigured',{
  auth:{storageKey:'nama-demo-admin-session-v2',flowType:'pkce',detectSessionInUrl:true,autoRefreshToken:true},
 });
 let expiresAt=0;
