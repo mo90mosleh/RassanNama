@@ -2,7 +2,12 @@ import {test, expect} from '@playwright/test';
 
 test.skip(!process.env.PAGES_BASE_PATH, 'Protected Rassan Pages build only');
 
-async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[],keyResults:[],checkins:[],pillars:[]}){
+async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[],keyResults:[],checkins:[],pillars:[]}, modern=false){
+  if(modern)await page.route(url=>url.origin==='http://127.0.0.1:4175'&&url.pathname.endsWith('/'),async route=>{
+    const response=await route.fetch();
+    const html=await response.text();
+    await route.fulfill({response,body:html.replace('"rassanKpiV110":false','"rassanKpiV110":true')});
+  });
   const authId='20000000-0000-4000-8000-000000000001';
   const sessionId='30000000-0000-4000-8000-000000000001';
   const user={id:authId,email:'fixture@example.invalid',app_metadata:{},user_metadata:{}};
@@ -19,6 +24,10 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
   const raci=[{id:'fixture-raci',process_id:processId,activity_label:'فعالیت آزمایشی',role_label_or_position_id:'سمت قدیمی آزمایشی',raci_type:'C',note:'یادداشت آزمایشی'}];
   let positionScope={permissions:[],processes:[]};
   const fixtureKpi={id:'80000000-0000-4000-8000-000000000001',name:'شاخص آزمایشی',code:'SYN-K1',readiness_status:'DEFINED',updated_at:'2026-01-01T00:00:00Z'};
+  const unitId='50000000-0000-4000-8000-000000000001';
+  const scopedSubject=unitId+'::'+fixtureKpi.id;
+  const scopedSeries=[]; let scopedWidgets=[],scopedRevision=0;
+  if(modern) Object.assign(fixtureKpi,{frequency:'ماهانه',unit:'درصد',preferred_direction:'HIGHER'});
   await page.route('**/auth/v1/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/token')){
@@ -58,6 +67,38 @@ async function mockSession(page, role='ADMIN', portfolio={cycles:[],objectives:[
     }
 
     dataRequests.push(path);
+    if(modern && path.endsWith('/rassan_kpi_workspace_v110')){
+      await route.fulfill({json:{subjects:[{kpi_id:fixtureKpi.id,subject_id:scopedSubject,level:'DEPARTMENT',
+        subject_org_id:unitId,person_id:null,active:true,may_record_actual:role==='ADMIN'}],
+        periods:scopedSeries,widgets:scopedWidgets,layout_revision:scopedRevision}});
+      return;
+    }
+    if(modern && path.endsWith('/rassan_kpi_record_v110')){
+      expect(role).toBe('ADMIN');
+      const p=route.request().postDataJSON();
+      expect(p).toMatchObject({p_kpi:fixtureKpi.id,p_subject:scopedSubject,p_expected:0});
+      scopedSeries.push({kpi_id:fixtureKpi.id,subject_id:scopedSubject,kind:p.p_kind,start:'2026-03-21',
+        end:'2026-04-20',revision:1,revisions:[{revision:1,value:p.p_value,saved_at:'2026-04-11T00:00:00Z',
+          note:p.p_note??null,direction:p.p_kind==='TARGET'?'HIGHER':null}]});
+      await route.fulfill({json:1});
+      return;
+    }
+    if(modern && path.endsWith('/rassan_kpi_layout_v110')){
+      const p=route.request().postDataJSON();
+      expect(p.p_expected).toBe(scopedRevision);
+      scopedWidgets=p.p_widgets;
+      await route.fulfill({json:++scopedRevision});
+      return;
+    }
+    if(modern && path.endsWith('/org_units')){
+      await route.fulfill({json:[{id:unitId,name:'دپارتمان آزمایشی',code:'SYN-U',sort_order:1}]});
+      return;
+    }
+    if(modern && path.endsWith('/kpi_org_links')){
+      await route.fulfill({json:[{kpi_id:fixtureKpi.id,org_unit_id:unitId,position_id:null}]});
+      return;
+    }
+
     if(path.endsWith('/rassan_account_directory')){
       expect(role).toBe('ADMIN');
       await route.fulfill({json:[
@@ -827,4 +868,65 @@ test('Viewer chart keeps the person name and orthogonal connections in both posi
   if(process.env.RASSAN_VISUAL_DIR){
     await page.screenshot({path:process.env.RASSAN_VISUAL_DIR+'/rassan-chart-1440.png',animations:'disabled'});
   }
+});
+
+test('Rassan KPI 1.1 uses scoped actual and target RPCs while retaining old history',async ({page})=>{
+  const fixture=await mockSession(page,'ADMIN',undefined,true);
+  await page.goto('./#/login');
+  await submit(page);
+  await expect(page.getByRole('heading',{name:'پنل مدیریت',exact:true})).toBeVisible();
+  await page.clock.setFixedTime(new Date('2026-12-15T01:45:00+03:30'));
+  await page.goto('./#/kpis?tab=profiles');
+  await page.getByRole('button',{name:'ثبت مقادیر',exact:true}).click();
+  const entry=page.locator('.review-entry');
+  const form=entry.locator('form').first();
+  const kpi='80000000-0000-4000-8000-000000000001';
+  await form.getByLabel('شاخص',{exact:true}).selectOption(kpi);
+  await form.locator('summary').click();
+  const picker=form.locator('.jalali-calendar');
+  await picker.getByLabel('سال',{exact:true}).selectOption('1405');
+  await picker.getByLabel('ماه',{exact:true}).selectOption('1');
+  await picker.getByRole('button',{name:'۲۰ فروردین',exact:true}).click();
+  await form.getByLabel(/مقدار واقعی/).fill('۱۹');
+  await form.getByRole('button',{name:'ثبت مقدار',exact:true}).click();
+  await expect(entry.getByRole('status')).toContainText('مقدار ثبت شد');
+  await entry.getByRole('button',{name:'ورود گروهی از اکسل'}).click();
+  const datesPanel=entry.getByRole('group',{name:'بازهٔ قالب اکسل'});
+  await datesPanel.locator('summary').first().click();
+  await datesPanel.locator('details[open] .jalali-calendar').getByLabel('ماه',{exact:true}).selectOption('7');
+  await datesPanel.locator('details[open] .jalali-calendar').getByRole('button',{name:'۲۰ مهر',exact:true}).click();
+  await datesPanel.locator('summary').last().click();
+  await datesPanel.locator('details[open] .jalali-calendar').getByLabel('ماه',{exact:true}).selectOption('9');
+  await datesPanel.locator('details[open] .jalali-calendar').getByRole('button',{name:'۲۴ آذر',exact:true}).click();
+  const exportPanel=entry.locator('.review-excel section').first();
+  await expect(exportPanel.getByText('۳ ردیف در قالب',{exact:true})).toBeVisible();
+  const saved=page.waitForEvent('download');
+  await exportPanel.getByRole('button',{name:'دریافت قالب اکسل',exact:true}).click();
+  const {readSheet}=await import('read-excel-file/node');
+  expect((await readSheet(await (await saved).path())).slice(1).map(row=>row[4])).toEqual(['۱۴۰۵/۰۷/۰۱','۱۴۰۵/۰۸/۰۱','۱۴۰۵/۰۹/۰۱']);
+  await page.goto('./#/kpis/'+kpi);
+  await page.getByRole('button',{name:'هدف شاخص',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'هدف شاخص'});
+  await dialog.locator('summary').first().click();
+  const dates=dialog.locator('.jalali-calendar');
+  await dates.getByLabel('سال',{exact:true}).selectOption('1405');
+  await dates.getByLabel('ماه',{exact:true}).selectOption('1');
+  await dates.getByRole('button',{name:'۲۰ فروردین',exact:true}).click();
+  await dialog.getByLabel('مقدار هدف').fill('۲۰');
+  await dialog.getByRole('button',{name:'ذخیرهٔ هدف'}).click();
+  await expect(dialog.getByRole('status')).toContainText('هدف دوره ذخیره شد');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('link',{name:'دیدن شناسنامه و اندازه‌گیری‌های قبلی'})).toBeVisible();
+  expect(fixture.dataRequests.filter(p=>p.endsWith('/rassan_kpi_record_v110'))).toHaveLength(2);
+  expect(fixture.dataRequests.some(p=>p.endsWith('/rassan_register_kpi_value'))).toBe(false);
+});
+test('Rassan KPI 1.1 viewer can see history but cannot register new targets',async ({page})=>{
+  await mockSession(page,'VIEWER',undefined,true);
+  await page.goto('./#/login');
+  await submit(page,'synthetic-password','Viewer');
+  await expect(page.locator('.app')).toBeVisible();
+  await page.goto('./#/kpis/80000000-0000-4000-8000-000000000001');
+  await expect(page.getByRole('heading',{name:'شاخص آزمایشی',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'هدف شاخص',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'دیدن شناسنامه و اندازه‌گیری‌های قبلی'})).toBeVisible();
 });

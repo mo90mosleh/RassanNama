@@ -149,4 +149,11 @@ $$;
 ROLLBACK;
 SQL
   printf '%s\n' 'Candidate restore verified with synthetic row fingerprints, policies and Viewer access.'
+
+  # Rehearse the additive 1.1 migration only in the same disposable fixture.
+  sql < supabase/migrations/20261214234427_rassan_kpi_scoped_storage_v110.sql
+  fingerprint postgres > "$restore_files/after"
+  diff -u "$restore_files/before" "$restore_files/after"
+  sql < tests/rassan-kpi-v110.sql
+  printf '%s\n' 'Rassan KPI 1.1: previous rows and policies unchanged; scoped targets, writes, privacy and rollback checked.'
 fi

@@ -1,3 +1,8 @@
+import {rassanKpiV110} from './kpi-workspace-provider';
+import {CommercialKpiDashboardV4} from './CommercialKpiDashboardV4';
+import {CommercialKpiEntryV3} from './CommercialKpiEntryV3';
+import {ManualKpiForm} from './ManualKpiForm';
+import './kpi-inline-panel.css';
 import {savePortalPowerBiReport,savePortalKpiValue,savePortalKpiCard,deletePortalKpiCard} from './pages-store';
 import {current, read, monitoringForData, storageKey, type Card, type ChartKind, type Measurement, type Model, type Theme} from './kpi-monitoring-storage';
 import {loadPortfolio} from './okr/portfolio-storage';
@@ -92,6 +97,8 @@ export function KpiMonitoring({data, profiles, reportId,refresh}: {data: Data; r
   const targets=activeKpiTargets(data.okr?.portfolio??loadPortfolio(data.organization.id,data.organization.name,data.user.role==='ADMIN'));
   const key = storageKey(data);
   const protectedPortal=Boolean(data.authorization);
+  const scopedKpi=rassanKpiV110(data);
+  const [creating,setCreating]=useState(false);
   const powerBiAllowed=data.authorization?.powerBi??true;
   const [localModel,setModel]=useState(()=>protectedPortal?null:read(key));
   const [reportEdits,setReportEdits]=useState<PowerBiReport[]>([]);
@@ -223,17 +230,20 @@ export function KpiMonitoring({data, profiles, reportId,refresh}: {data: Data; r
         {tabs.filter(([id])=>id!=='power-bi'||powerBiAllowed).map(([id, title, Icon]) => <button key={id} type="button" className={tab === id ? 'active' : ''}
           aria-current={tab === id ? 'page' : undefined} onClick={() => go(id==='dashboard'?'/kpis':'/kpis?tab='+id)}><Icon size={17}/>{title}</button>)}
       </nav>
-      {tab === 'dashboard' && <div className="kpi-date-filters">
+      {tab === 'dashboard' && !scopedKpi && <div className="kpi-date-filters">
         <JalaliDatePicker label="از تاریخ" value={start} onChange={setStart}/>
         <JalaliDatePicker label="تا تاریخ" value={end} onChange={setEnd}/>
         <button type="button" className="secondary kpi-clear-dates" disabled={!start&&!end}
           onClick={()=>{setStart('');setEnd('');}}>پاک کردن فیلتر تاریخ</button>
       </div>}
+      {tab==='profiles'&&scopedKpi&&admin&&<button className="primary" type="button" disabled={entryOpen} onClick={()=>setCreating(true)}><Plus size={16}/>شاخص جدید</button>}
       {tab === 'profiles'&&<button type="button" className="secondary" aria-expanded={entryOpen}
-        onClick={()=>setEntryOpen(!entryOpen)}><Save size={16}/>ثبت مقادیر</button>}
+        onClick={()=>setEntryOpen(!entryOpen)}>{entryOpen&&scopedKpi?'انصراف':<><Save size={16}/>ثبت مقادیر</>}</button>}
     </div>
     {message && <p className={'alert ' + (message.error ? 'error' : 'success')} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
-    {tab === 'profiles' && entryOpen && <>
+    {creating&&<Modal className="panel record-editor" label="شاخص جدید" onClose={()=>setCreating(false)}><ManualKpiForm data={data} refresh={refresh} close={()=>setCreating(false)}/></Modal>}
+    {tab==='profiles'&&entryOpen&&scopedKpi&&<section className="kpi-inline-panel"><CommercialKpiEntryV3 data={data} onSaved={refresh}/></section>}
+    {tab === 'profiles' && entryOpen && !scopedKpi && <>
       {admin && <form className="panel kpi-form" onSubmit={saveMeasurement}>
         <label>شاخص{selectKpi(entryKpi, id => {setEntryKpi(id);setValue('');setNote('');})}</label>
         <JalaliDatePicker label="تاریخ اندازه‌گیری" value={entryDate}
@@ -255,9 +265,10 @@ export function KpiMonitoring({data, profiles, reportId,refresh}: {data: Data; r
         </details>)}
       </section>}
     </>}
-    {tab === 'profiles' && profiles(new Map([...model.measurements]
-      .sort((a, b) => a.date.localeCompare(b.date)).map(row => [row.kpiId, current(row).value])))}
-    {tab === 'dashboard' && <>
+    {tab === 'profiles' && <div className="kpi-inline-background" inert={scopedKpi&&entryOpen}>{profiles(new Map([...model.measurements]
+      .sort((a, b) => a.date.localeCompare(b.date)).map(row => [row.kpiId, current(row).value])))}</div>}
+    {tab==='dashboard'&&scopedKpi&&<><CommercialKpiDashboardV4 data={data}/><a className="secondary" href="./?legacyKpi=1#/kpis">سوابق و نمودارهای پیشین راسان</a></>}
+    {tab === 'dashboard' && !scopedKpi && <>
       {dateError && <p role="alert" className="alert error">تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.</p>}
       {!model.cards.length && <p className="panel empty-inline">{admin?'برای ساخت داشبورد، اولین کارت را اضافه کنید.':'اندازه‌گیری برای نمایش وجود ندارد.'}</p>}
       <div className={'kpi-card-grid'+(model.cards.length<=4?' kpi-card-grid-compact':'')}>{model.cards.map(card => {
