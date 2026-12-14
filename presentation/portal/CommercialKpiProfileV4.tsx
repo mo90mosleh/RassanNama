@@ -1,5 +1,5 @@
 import {kpiProvider} from './kpi-workspace-provider';
-import {useEffect, useMemo, useState, type FormEvent} from 'react';
+import {useEffect, useMemo, useState, type FormEvent,type ReactNode} from 'react';
 import {Target} from 'lucide-react';
 import type {CommercialKpiV2Read} from './demo-kpi-contract';
 import {CommercialSuggestedChart} from './CommercialKpiDashboardV4';
@@ -112,7 +112,7 @@ function TargetDialog({kpi, subject, name, periods, afterCommit, close, saveTarg
   </Modal>;
 }
 
-export function CommercialKpiProfileV4({data,kpi,refresh}: {data:Data; kpi:KPI; refresh:()=>Promise<void>}) {
+export function CommercialKpiProfileV4({data,kpi,refresh,assistedEdit}: {data:Data; kpi:KPI; refresh:()=>Promise<void>; assistedEdit?:ReactNode}) {
   const admin = data.user.role === 'ADMIN' && !kpi.archived_at;
   const [entry, setEntry] = useState<CommercialKpiV2Read | null>(null);
   const [fault, setFault] = useState('');
@@ -156,6 +156,7 @@ export function CommercialKpiProfileV4({data,kpi,refresh}: {data:Data; kpi:KPI; 
           <Target size={16} aria-hidden="true"/>هدف شاخص
         </button>}
       </div>}
+      {admin&&assistedEdit}
     </>}/>
     <div className="detail-grid">
       <section className="panel padded">
