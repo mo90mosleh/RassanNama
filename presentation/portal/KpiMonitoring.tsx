@@ -123,6 +123,7 @@ export function KpiMonitoring({data, profiles, reportId,refresh}: {data: Data; r
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
   const [cardDraft, setCardDraft] = useState<Card | null>(null);
+  const [dateToolbar, setDateToolbar] = useState<HTMLDivElement | null>(null);
   const [message, setMessage] = useState<{text: string; error?: boolean} | null>(null);
   const admin = data.user.role === 'ADMIN';
   const [saving,setSaving]=useState(false);
@@ -230,6 +231,7 @@ export function KpiMonitoring({data, profiles, reportId,refresh}: {data: Data; r
         {tabs.filter(([id])=>id!=='power-bi'||powerBiAllowed).map(([id, title, Icon]) => <button key={id} type="button" className={tab === id ? 'active' : ''}
           aria-current={tab === id ? 'page' : undefined} onClick={() => go(id==='dashboard'?'/kpis':'/kpis?tab='+id)}><Icon size={17}/>{title}</button>)}
       </nav>
+      {tab==='dashboard'&&scopedKpi&&<div ref={setDateToolbar} style={{marginInlineStart:'auto',maxWidth:'100%'}}/>}
       {tab === 'dashboard' && !scopedKpi && <div className="kpi-date-filters">
         <JalaliDatePicker label="از تاریخ" value={start} onChange={setStart}/>
         <JalaliDatePicker label="تا تاریخ" value={end} onChange={setEnd}/>
@@ -267,7 +269,7 @@ export function KpiMonitoring({data, profiles, reportId,refresh}: {data: Data; r
     </>}
     {tab === 'profiles' && <div className="kpi-inline-background" inert={scopedKpi&&entryOpen}>{profiles(new Map([...model.measurements]
       .sort((a, b) => a.date.localeCompare(b.date)).map(row => [row.kpiId, current(row).value])))}</div>}
-    {tab==='dashboard'&&scopedKpi&&<><CommercialKpiDashboardV4 data={data}/><a className="secondary" href="./?legacyKpi=1#/kpis">سوابق و نمودارهای پیشین راسان</a></>}
+    {tab==='dashboard'&&scopedKpi&&<><CommercialKpiDashboardV4 data={data} dateToolbar={dateToolbar}/><a className="secondary" href="./?legacyKpi=1#/kpis">سوابق و نمودارهای پیشین راسان</a></>}
     {tab === 'dashboard' && !scopedKpi && <>
       {dateError && <p role="alert" className="alert error">تاریخ پایان باید برابر یا بعد از تاریخ شروع باشد.</p>}
       {!model.cards.length && <p className="panel empty-inline">{admin?'برای ساخت داشبورد، اولین کارت را اضافه کنید.':'اندازه‌گیری برای نمایش وجود ندارد.'}</p>}
